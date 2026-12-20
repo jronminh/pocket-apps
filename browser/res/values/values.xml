@@ -18,6 +18,10 @@
     </style>
     <string name="hint">Search or type URL</string>
     <string name="reload">Reload</string>
+    <string name="stop">Stop loading</string>
+    <string name="tabs">%1$d open tabs</string>
+    <string name="menu">Menu</string>
+    <string name="close">Close tab</string>
     <string name="ask">Download this file?</string>
     <string name="yes">Download</string>
     <string name="no">Cancel</string>

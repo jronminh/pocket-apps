@@ -33,9 +33,14 @@ Hotspot requests no permissions. It relies on the tethering page in
 `com.android.settings`. Use the system switches to start or stop sharing.
 
 Browser requires a working, up-to-date WebView. Bare hostnames use HTTPS,
-local IP addresses use HTTP and search terms go to DuckDuckGo. It supports
-one page at a time. On a fresh launch it requests clearing cookies, web
-storage and cache. Downloads remain in the public Download folder. Downloads
+local IP addresses use HTTP and search terms go to DuckDuckGo. Tap the tab
+count to switch or close tabs, or hold it to open a new tab. Hold a link
+to open it in another tab. Tap the address to edit the full URL.
+Back leaves fullscreen first, then follows page history or closes the tab.
+Tabs share site data. Exit or closing the last tab ends the session and
+requests clearing cookies, web storage and cache. Browser repeats cleanup
+at fresh launch because Android can kill the process without a callback.
+Downloads remain in the public Download folder. Downloads
 can carry cookies across redirects. See [Browser.java](browser/Browser.java).
 
 ## Build on Linux or WSL

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="new_tab">New tab</string>
+    <string name="open_tab">Open in new tab</string>
+    <string name="forward">Forward</string>
+    <string name="find_page">Find in page</string>
+    <string name="previous_match">Previous match</string>
+    <string name="next_match">Next match</string>
+    <string name="matches">%1$d/%2$d</string>
+    <string name="desktop_site">Desktop site</string>
+    <string name="copy_link">Copy link</string>
+    <string name="link_copied">Link copied</string>
+    <string name="share_link">Share</string>
+    <string name="open_in">Open in…</string>
+    <string name="downloads">Downloads</string>
+    <string name="exit">Exit</string>
+</resources>
