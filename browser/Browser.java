@@ -53,7 +53,10 @@ public class Browser extends Activity {
     private ImageButton reload;
     private ImageButton share;
     private ListPopupWindow picker;
+    // A null active page means the shared native homepage, never a blank tab.
     private WebView web;
+    private WebView returnTab;
+    private String draft = "";
     private boolean ready;
     private boolean exiting;
     private final ArrayList<String> pending = new ArrayList<>();
@@ -114,9 +117,12 @@ public class Browser extends Activity {
                 if (!saved.isEmpty()) page.restoreState(saved);
                 if (tabs.size() - 1 != previous.active) page.onPause();
             }
-            web = tabs.get(previous.active);
             ready = true;
-            showTab(web);
+            draft = previous.draft;
+            if (previous.active < 0) {
+                if (previous.last >= 0) returnTab = tabs.get(previous.last);
+                showHome();
+            } else showTab(tabs.get(previous.active));
             return;
         }
         String initial = state == null ? getIntent().getDataString() : null;
@@ -126,7 +132,8 @@ public class Browser extends Activity {
 
     private static final class Session {
         final ArrayList<Bundle> pages = new ArrayList<>();
-        int active;
+        int active, last;
+        String draft;
     }
 
     @Override
@@ -134,6 +141,8 @@ public class Browser extends Activity {
         if (exiting || !ready) return null;
         Session session = new Session();
         session.active = tabs.indexOf(web);
+        session.last = tabs.indexOf(returnTab);
+        session.draft = web == null ? address.getText().toString() : draft;
         for (WebView page : tabs) {
             Bundle saved = new Bundle();
             page.saveState(saved);
@@ -144,10 +153,7 @@ public class Browser extends Activity {
 
     private void startSession(boolean clear) {
         ready = false;
-        web = createPage();
-        tabs.add(web);
-        pages.addView(web);
-        showTab(web);
+        showHome();
         if (clear) {
             address.setEnabled(false);
             count.setEnabled(false);
@@ -195,7 +201,7 @@ public class Browser extends Activity {
             recreate();
         } else {
             for (WebView page : tabs) applyPreferences(page);
-            if (!address.hasFocus()) displayUrl(web.getUrl());
+            if (web != null && !address.hasFocus()) displayUrl(web.getUrl());
         }
     }
 
@@ -305,12 +311,38 @@ public class Browser extends Activity {
 
     void newTab(String url) {
         if (!ready || exiting) return;
+        if (url == null) {
+            if (web != null) showHome();
+            return;
+        }
         WebView page = createPage();
         tabs.add(page);
         pages.addView(page);
         showTab(page);
-        if (url != null) open(url);
-        else focusAddress();
+        loadPage(url);
+    }
+
+    private void pausePage() {
+        // onPause alone can leave HTML audio playing in a hidden tab.
+        web.evaluateJavascript("document.querySelectorAll('audio,video').forEach(m=>m.pause())", null);
+        web.onPause();
+        web.setVisibility(View.GONE);
+    }
+
+    private void showHome() {
+        if (web != null) {
+            returnTab = web;
+            pausePage();
+            web = null;
+        }
+        toolbar.setVisibility(View.VISIBLE);
+        home.view().setVisibility(View.VISIBLE);
+        displayUrl(null);
+        address.setText(draft);
+        address.setSelection(draft.length());
+        updateCount();
+        loading(100);
+        if (ready) focusAddress();
     }
 
     private void focusAddress() {
@@ -323,24 +355,22 @@ public class Browser extends Activity {
 
     private void showTab(WebView page) {
         if (web != page) {
-            // onPause alone can leave HTML audio playing in a hidden tab.
-            web.evaluateJavascript("document.querySelectorAll('audio,video').forEach(m=>m.pause())", null);
-            web.onPause();
-            web.setVisibility(View.GONE);
+            if (web != null) pausePage();
+            else draft = address.getText().toString();
             web = page;
             web.onResume();
         }
         toolbar.setVisibility(View.VISIBLE);
-        home.view().setVisibility(web.getUrl() == null ? View.VISIBLE : View.GONE);
-        web.setVisibility(web.getUrl() == null ? View.INVISIBLE : View.VISIBLE);
+        home.view().setVisibility(View.GONE);
+        web.setVisibility(View.VISIBLE);
         updateCount();
-        if (web.getUrl() == null) address.requestFocus();
-        else focusPage();
+        focusPage();
         displayUrl(web.getUrl());
-        loading(web.getUrl() == null ? 100 : web.getProgress());
+        loading(web.getProgress());
     }
 
     private void updateCount() {
+        count.setVisibility(tabs.isEmpty() ? View.GONE : View.VISIBLE);
         count.setText(Integer.toString(tabs.size()));
         count.setContentDescription(getString(R.string.tabs, tabs.size()));
     }
@@ -369,10 +399,12 @@ public class Browser extends Activity {
 
     private void showTabs() {
         ListPopupWindow popup = popup(count);
-        View add = getLayoutInflater().inflate(R.layout.new_tab, null);
-        add.setOnClickListener(v -> { popup.dismiss(); newTab(null); });
-        popup.setPromptPosition(ListPopupWindow.POSITION_PROMPT_ABOVE);
-        popup.setPromptView(add);
+        if (web != null) {
+            View add = getLayoutInflater().inflate(R.layout.new_tab, null);
+            add.setOnClickListener(v -> { popup.dismiss(); newTab(null); });
+            popup.setPromptPosition(ListPopupWindow.POSITION_PROMPT_ABOVE);
+            popup.setPromptView(add);
+        }
         popup.setAdapter(new BaseAdapter() {
             public int getCount() { return tabs.size(); }
             public WebView getItem(int position) { return tabs.get(position); }
@@ -396,11 +428,12 @@ public class Browser extends Activity {
     }
 
     private void closeTab(WebView page) {
-        if (tabs.size() == 1) { exitSession(); return; }
         int index = tabs.indexOf(page);
         tabs.remove(index);
-        if (page == web) showTab(tabs.get(Math.max(0, index - 1)));
+        if (page == web && tabs.isEmpty()) showHome();
+        else if (page == web) showTab(tabs.get(Math.max(0, index - 1)));
         else updateCount();
+        if (returnTab == page) returnTab = tabs.isEmpty() ? null : tabs.get(Math.max(0, index - 1));
         pages.removeView(page);
         page.destroy();
     }
@@ -413,20 +446,29 @@ public class Browser extends Activity {
         leaveFullscreen();
         if (picker != null) picker.dismiss();
         if (!ready) pending.add(url);
-        else if (!prefs.getBoolean("external", true) || (web.getUrl() == null && address.length() == 0)) open(url);
+        else if (!prefs.getBoolean("external", true) || (web == null && address.length() == 0)) open(url);
         else newTab(url);
     }
 
     @Override
     public void onBackPressed() {
         if (fullscreen != null) leaveFullscreen();
-        else if (address.hasFocus() && web.getUrl() != null) focusPage();
+        else if (web == null) {
+            if (returnTab == null) exitSession();
+            else showTab(returnTab);
+        } else if (address.hasFocus()) focusPage();
         else if (web.canGoBack()) web.goBack();
+        else if (tabs.size() == 1) exitSession();
         else closeTab(web);
     }
 
     private void clearSessionData() {
-        web.clearCache(true);
+        // Android exposes the shared HTTP cache through a WebView instance.
+        if (tabs.isEmpty()) {
+            WebView cleaner = new WebView(this);
+            cleaner.clearCache(true);
+            cleaner.destroy();
+        } else tabs.get(0).clearCache(true);
         WebStorage.getInstance().deleteAllData();
     }
 
@@ -454,6 +496,8 @@ public class Browser extends Activity {
             page.destroy();
         }
         tabs.clear();
+        returnTab = null;
+        draft = "";
         web = null;
     }
 
@@ -473,14 +517,21 @@ public class Browser extends Activity {
     @Override
     protected void onDestroy() {
         leaveFullscreen();
-        if (web != null) destroyTabs();
+        destroyTabs();
         super.onDestroy();
     }
 
     void open(String url) {
+        if (web == null) {
+            address.setText("");
+            newTab(url);
+            return;
+        }
+        loadPage(url);
+    }
+
+    private void loadPage(String url) {
         toolbar.setVisibility(View.VISIBLE);
-        home.view().setVisibility(View.GONE);
-        web.setVisibility(View.VISIBLE);
         focusPage();
         displayUrl(url);
         web.loadUrl(url);

@@ -73,14 +73,15 @@ final class Actions {
     static void show(Browser b, WebView web) {
         ListPopupWindow popup = b.popup(b.findViewById(R.id.menu));
         Items menu = new Items(b, popup);
-        String url = web.getUrl();
-        boolean page = URLUtil.isNetworkUrl(url);
-        View icons = b.getLayoutInflater().inflate(R.layout.action_icons, null);
-        icon(icons, R.id.back, web.canGoBack(), popup, () -> { b.focusPage(); web.goBack(); });
-        icon(icons, R.id.forward, web.canGoForward(), popup, () -> { b.focusPage(); web.goForward(); });
-        b.bindReload(icons.findViewById(R.id.reload));
-        menu.rows.add(icons);
-        if (page) {
+        String url = web == null ? null : web.getUrl();
+        if (web != null) {
+            View icons = b.getLayoutInflater().inflate(R.layout.action_icons, null);
+            icon(icons, R.id.back, web.canGoBack(), popup, () -> { b.focusPage(); web.goBack(); });
+            icon(icons, R.id.forward, web.canGoForward(), popup, () -> { b.focusPage(); web.goForward(); });
+            b.bindReload(icons.findViewById(R.id.reload));
+            menu.rows.add(icons);
+        }
+        if (URLUtil.isNetworkUrl(url)) {
             menu.add(R.string.pin_home, () -> b.pinPage(web));
             menu.add(R.string.find_page, () -> find(b, web));
             WebSettings settings = web.getSettings();

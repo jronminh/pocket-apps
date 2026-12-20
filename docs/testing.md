@@ -19,6 +19,16 @@ tested on the S10e. Battery savings have not been measured.
 
 ### Browser 6, 2026-12-20
 
+The zero-tab revision (54,033 bytes) passed host checks and was installed
+on all three test phones below. The homepage initially hid the tab button.
+Opening Alpha and choosing New tab left only Alpha in the list. An unsent
+draft survived returning to Alpha and reopening the homepage. Submitting a
+second URL created a second tab. Back closed that tab and × on the last
+one returned to the homepage with no tab button. The cookie and localStorage
+markers remained after ×. With automatic clearing enabled, Back from the
+only page with no history ended the session and both markers were absent on
+relaunch. This supersedes earlier last-tab behavior described below.
+
 Galaxy S21 FE, Sharp 701SH and Xperia XZ1 Compact were upgraded from v5.
 The S10e was excluded. The initial review build was 49,569 bytes. Host checks
 passed. The final build was reinstalled and Settings, Exit, a clean probe

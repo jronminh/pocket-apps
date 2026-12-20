@@ -24,7 +24,7 @@ Keep observed results in [docs/testing.md](docs/testing.md).
 
 ## v6 — Homepage, pins and settings (checkpoint `4123cea`)
 
-The signed toolbar overlay revision is 53,699 bytes. See [device results](docs/testing.md#browser-6-2026-12-20).
+The signed zero-tab revision is 54,033 bytes. See [device results](docs/testing.md#browser-6-2026-12-20).
 New installs retain site data. Upgrades default to clearing it on exit.
 Theme changes
 recreate WebViews and may lose per-tab desktop mode and unsubmitted address

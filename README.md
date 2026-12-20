@@ -33,22 +33,27 @@ Hotspot requests no permissions. It relies on the tethering page in
 `com.android.settings`. Use the system switches to start or stop sharing.
 
 Browser requires a working, up-to-date WebView. Bare hostnames use HTTPS,
-local IP addresses use HTTP and search terms go to DuckDuckGo by default. Tap the tab
-count to switch or close tabs, or hold it to open a new tab. Hold a link
+local IP addresses use HTTP and search terms go to DuckDuckGo by default.
+The homepage does not count as a tab. The tab button appears when the first
+page opens. Tap the count to switch or close tabs, or hold it to return to
+the homepage. Opening a page there creates a tab. Hold a link
 to open it in another tab. Tap the address to edit the full URL.
 Tap Share in the address bar or **New tab** at the top of the tab list.
 The menu's top row contains Back, Forward and Reload or Stop.
 Hold a link to copy its address directly.
 Back leaves fullscreen first, then follows page history or closes the tab.
-Use **Add** on a blank tab or **Pin to homepage** on a page to save up to
-eight shortcuts. Hold one to edit, move, remove or open it in a new tab.
+On the homepage, Back returns to the last viewed tab if available.
+Closing the last tab with × returns to the homepage and keeps the session.
+Back with no tabs or at the start of the only tab exits Browser.
+Use **Add** on the homepage or **Pin to homepage** on a page to save up to
+eight shortcuts. Hold one to edit, move or remove it.
 The homepage uses saved icons or initials and makes no requests to pinned sites.
 
 Open **Settings** from the menu to choose a search engine, theme and browsing
 preferences. Tabs share site data and close when the session ends. New installs
 keep site data by default. Upgrades from v5 keep **Clear data on exit** on.
 When enabled, Browser requests clearing cookies, web storage and cache on
-Exit, on closing the last tab and again at fresh launch. Android may kill
+Exit, when Back ends a session and again at fresh launch. Android may kill
 the process without a callback. **Clear browsing data** closes all tabs and
 starts a new session. Both clearing methods preserve settings and pins,
 including their saved URLs and icons.

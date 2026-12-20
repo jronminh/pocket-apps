@@ -111,15 +111,13 @@ final class Home {
         browser.getSystemService(InputMethodManager.class).hideSoftInputFromWindow(tile.getWindowToken(), 0);
         PopupMenu menu = new PopupMenu(browser, tile);
         int i = pins.indexOf(pin);
-        menu.getMenu().add(0, R.string.open_tab, 0, R.string.open_tab);
         menu.getMenu().add(0, R.string.home_edit, 0, R.string.home_edit);
         if (i > 0) menu.getMenu().add(0, R.string.home_earlier, 0, R.string.home_earlier);
         if (i + 1 < pins.size()) menu.getMenu().add(0, R.string.home_later, 0, R.string.home_later);
         menu.getMenu().add(0, R.string.home_remove, 0, R.string.home_remove);
         menu.setOnMenuItemClickListener(item -> {
             int action = item.getItemId();
-            if (action == R.string.open_tab) browser.newTab(pin.url);
-            else if (action == R.string.home_edit) edit(pin, pin.name, pin.url, pin.icon);
+            if (action == R.string.home_edit) edit(pin, pin.name, pin.url, pin.icon);
             else {
                 if (action == R.string.home_remove) pins.remove(i);
                 else Collections.swap(pins, i, action == R.string.home_earlier ? i - 1 : i + 1);
