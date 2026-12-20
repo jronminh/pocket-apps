@@ -24,6 +24,10 @@ The S10e was excluded. The initial review build was 49,569 bytes. Host checks
 passed. The final build was reinstalled and Settings, Exit, a clean probe
 and the empty homepage were rechecked. No Browser crash entries were found.
 
+The toolbar overlay revision (53,699 bytes) passed host checks. On all
+three phones in portrait, both menus opened over the toolbar below the
+status bar. Tapping New tab in the top row added one tab on each phone.
+
 The compact menu build (53,638 bytes) passed host checks. On all three
 phones in portrait the popups occupied 47–50% of the screen width. The
 accented New tab row opened a blank tab. Switching to the original page

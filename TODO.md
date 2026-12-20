@@ -22,11 +22,11 @@ Keep observed results in [docs/testing.md](docs/testing.md).
 - [ ] Revisit Stop on a new tab. Stopping before the first response left a
   blank page with no Reload button. Review the retry interaction.
 
-## v6 — Homepage, pins and settings (owner review pending)
+## v6 — Homepage, pins and settings (checkpoint `4123cea`)
 
-The signed compact menu revision is 53,638 bytes. See [device results](docs/testing.md#browser-6-2026-12-20).
+The signed toolbar overlay revision is 53,699 bytes. See [device results](docs/testing.md#browser-6-2026-12-20).
 New installs retain site data. Upgrades default to clearing it on exit.
-Review the menu and setting choices before committing. Theme changes
+Theme changes
 recreate WebViews and may lose per-tab desktop mode and unsubmitted address
 edits. These two cases were identified by code review and remain untested.
 

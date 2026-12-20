@@ -355,6 +355,8 @@ public class Browser extends Activity {
         if (picker != null) picker.dismiss();
         picker = new ListPopupWindow(this);
         picker.setAnchorView(anchor);
+        // Both buttons are direct children of the toolbar. Align the popup with its top.
+        picker.setVerticalOffset(-anchor.getBottom());
         picker.setDropDownGravity(Gravity.END);
         picker.setModal(true);
         picker.setInputMethodMode(ListPopupWindow.INPUT_METHOD_NOT_NEEDED);
