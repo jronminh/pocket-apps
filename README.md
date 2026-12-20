@@ -92,3 +92,8 @@ adb -s "$DEVICE" install -r out/browser.apk
 
 See [device checks](docs/testing.md) for the test scope, known limits and
 how to repeat the checks.
+
+## License
+
+Hotspot Apps is licensed under the [GNU General Public License, version 3](LICENSE)
+(`GPL-3.0-only`).
