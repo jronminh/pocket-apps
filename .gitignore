@@ -1,0 +1,11 @@
+/out/
+/_backup/
+*.apk
+*.idsig
+*.keystore
+*.jks
+*.p12
+*.key
+*.pem
+*.log
+local.properties

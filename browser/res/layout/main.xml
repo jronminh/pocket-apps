@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Address bar modelled on LineageOS Jelly (Apache-2.0); redrawn with platform widgets. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:background="@color/surface">
+    <LinearLayout
+        android:layout_width="match_parent" android:layout_height="56dp"
+        android:gravity="center_vertical" android:focusableInTouchMode="true">
+        <EditText android:id="@+id/address"
+            android:layout_width="0dp" android:layout_height="40dp" android:layout_weight="1"
+            android:layout_marginStart="16dp" android:layout_marginEnd="4dp"
+            android:paddingStart="16dp" android:paddingEnd="16dp"
+            android:background="@drawable/pill" android:hint="@string/hint"
+            android:textColor="@color/text" android:textColorHint="@color/text_dim" android:textSize="16sp"
+            android:singleLine="true" android:selectAllOnFocus="true"
+            android:inputType="textUri" android:imeOptions="actionGo|flagNoExtractUi"
+            android:importantForAutofill="no" />
+        <ImageButton android:id="@+id/reload"
+            android:layout_width="48dp" android:layout_height="48dp" android:layout_marginEnd="4dp"
+            android:background="?android:attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/reload" android:src="@drawable/reload" />
+    </LinearLayout>
+    <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+        <WebView android:id="@+id/web" android:visibility="invisible"
+            android:layout_width="match_parent" android:layout_height="match_parent" />
+        <ProgressBar android:id="@+id/progress" style="?android:attr/progressBarStyleHorizontal"
+            android:layout_width="match_parent" android:layout_height="2dp"
+            android:minHeight="0dp" android:max="100" android:visibility="invisible"
+            android:progressDrawable="@drawable/progress" />
+    </FrameLayout>
+</LinearLayout>

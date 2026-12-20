@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="local.shortcuts" android:versionCode="3" android:versionName="3">
+    <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="29" />
+    <application android:label="Hotspot" android:icon="@mipmap/sharing" android:allowBackup="false">
+        <activity android:name=".Sharing" android:label="Hotspot" android:icon="@mipmap/sharing"
+            android:theme="@android:style/Theme.NoDisplay" android:exported="true"
+            android:excludeFromRecents="true" android:taskAffinity="">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

@@ -1,0 +1,16 @@
+# Working on Hotspot Apps
+
+- Keep the three apps independently buildable. Use plain Java, Android APIs
+  and platform widgets. Keep English strings in resources and check both themes.
+- Keep the package names, key aliases and version codes compatible with
+  installed builds. Increment the version of an app when releasing an update.
+  Hotspot lives in hotspot/ and signs with shortcuts.keystore.
+- Keep sampling tied to the visible dashboard. Preserve the fallback artwork
+  when One UI resources are absent. Avoid new permissions and services unless
+  the feature needs them and the owner agrees.
+- Never commit keys, signed APKs, raw device captures or personal identifiers.
+  Keep signing keys outside the checkout. Never replace an existing key.
+- Build and run the host check in README.md. For device checks follow
+  docs/testing.md. Distinguish observed results from untested behavior.
+- Ask before installing, changing defaults, switching network settings,
+  committing or publishing. A reboot or USB mode change can disconnect users.

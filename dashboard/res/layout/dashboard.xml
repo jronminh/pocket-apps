@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Five weighted rows share the space below the device name. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:id="@+id/home" android:orientation="vertical" android:background="@color/surface" android:fitsSystemWindows="true"
+    android:paddingStart="12dp" android:paddingEnd="12dp" android:paddingTop="10dp" android:paddingBottom="8dp">
+    <TextView android:id="@+id/title" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:gravity="center" android:textColor="@color/text" android:textStyle="bold" android:textSize="22sp"
+        android:singleLine="true" android:layout_marginBottom="8dp" />
+    <LinearLayout style="@style/SpeedCard">
+        <TextView style="@style/SpeedLabel" android:text="@string/down" android:textColor="@color/down" />
+        <LinearLayout style="@style/SpeedNumbers">
+            <TextView android:id="@+id/down" style="@style/Value" />
+            <TextView android:id="@+id/down_peak" style="@style/Caption" android:textSize="12sp" />
+        </LinearLayout>
+    </LinearLayout>
+    <LinearLayout style="@style/SpeedCard">
+        <TextView style="@style/SpeedLabel" android:text="@string/up" android:textColor="@color/up" />
+        <LinearLayout style="@style/SpeedNumbers">
+            <TextView android:id="@+id/up" style="@style/Value" />
+            <TextView android:id="@+id/up_peak" style="@style/Caption" android:textSize="12sp" />
+        </LinearLayout>
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="211">
+        <LinearLayout style="@style/Cell">
+            <TextView style="@style/Caption" android:text="@string/month" />
+            <TextView android:id="@+id/month_range" style="@style/Caption" android:textSize="11sp" />
+            <local.dashboard.Ring android:id="@+id/ring_month" style="@style/RingView"
+                android:layout_height="0dp" android:layout_weight="1" android:contentDescription="@string/month" />
+        </LinearLayout>
+        <LinearLayout style="@style/Cell">
+            <TextView style="@style/Caption" android:text="@string/today" />
+            <TextView android:id="@+id/day_range" style="@style/Caption" android:textSize="11sp" />
+            <local.dashboard.Ring android:id="@+id/ring_day" style="@style/RingView"
+                android:layout_height="0dp" android:layout_weight="1" android:contentDescription="@string/today" />
+        </LinearLayout>
+    </LinearLayout>
+    <LinearLayout android:id="@+id/buttons" android:layout_width="match_parent" android:layout_height="0dp"
+        android:layout_weight="174" android:orientation="vertical" />
+</LinearLayout>

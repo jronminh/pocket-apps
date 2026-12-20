@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="surface">#1B1B1F</color>
+    <color name="field">#2E2F33</color>
+    <color name="text">#E3E3E3</color>
+    <color name="text_dim">#A9ABB0</color>
+    <color name="accent">#8AB4F8</color>
+    <bool name="light">false</bool>
+</resources>

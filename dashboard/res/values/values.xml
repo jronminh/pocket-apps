@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="icon">#00796B</color>
+    <color name="surface">#FFFFFF</color>
+    <color name="panel">#FFFFFF</color>
+    <color name="card">#F1F3F5</color>
+    <color name="stat_outline">#CDD1D6</color>
+    <color name="selected">#E0F2F1</color>
+    <color name="grid">#E3E5E8</color>
+    <color name="text">#1F1F1F</color>
+    <color name="text_dim">#5F6368</color>
+    <color name="down">#1A73E8</color>
+    <color name="up">#C2410C</color>
+    <color name="accent">#009688</color>
+    <color name="over">#E53935</color>
+    <bool name="light">true</bool>
+    <style name="Dashboard" parent="@android:style/Theme.DeviceDefault.DayNight">
+        <item name="android:windowActionBar">false</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowBackground">@color/surface</item>
+        <item name="android:statusBarColor">@color/surface</item>
+        <item name="android:navigationBarColor">@color/surface</item>
+        <item name="android:windowLightStatusBar">@bool/light</item>
+        <item name="android:windowLightNavigationBar">@bool/light</item>
+    </style>
+    <style name="Text">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:singleLine">true</item>
+        <item name="android:textColor">@color/text</item>
+    </style>
+    <style name="Caption" parent="Text">
+        <item name="android:textSize">13sp</item>
+        <item name="android:textColor">@color/text_dim</item>
+    </style>
+    <style name="Heading" parent="Text"><item name="android:textSize">14sp</item><item name="android:textColor">@color/text_dim</item></style>
+    <dimen name="card_margin">5dp</dimen>
+    <style name="SpeedCard">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">0dp</item>
+        <item name="android:layout_weight">100</item>
+        <item name="android:layout_margin">@dimen/card_margin</item>
+        <item name="android:background">@drawable/stat_card</item>
+        <item name="android:paddingHorizontal">18dp</item>
+        <item name="android:gravity">center_vertical</item>
+    </style>
+    <style name="SpeedLabel" parent="Text">
+        <item name="android:textSize">16sp</item>
+        <item name="android:layout_marginEnd">8dp</item>
+    </style>
+    <style name="SpeedNumbers">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:orientation">vertical</item>
+        <item name="android:gravity">end</item>
+    </style>
+    <style name="Value" parent="Text">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:gravity">end</item>
+        <item name="android:autoSizeTextType">uniform</item>
+        <item name="android:autoSizeMinTextSize">16sp</item>
+        <item name="android:autoSizeMaxTextSize">28sp</item>
+        <item name="android:autoSizeStepGranularity">1sp</item>
+        <item name="android:textSize">28sp</item>
+    </style>
+    <style name="Cell">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">match_parent</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:layout_margin">@dimen/card_margin</item>
+        <item name="android:orientation">vertical</item>
+        <item name="android:gravity">center</item>
+        <item name="android:background">@drawable/stat_card</item>
+        <item name="android:paddingVertical">8dp</item>
+        <item name="android:paddingHorizontal">4dp</item>
+    </style>
+    <style name="RingView">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">120dp</item>
+        <item name="android:layout_marginTop">4dp</item>
+    </style>
+    <string name="name">Dashboard</string>
+    <string name="menu">Menu</string>
+    <string name="apps">Apps</string>
+    <string name="chart">Speed over the last five minutes</string>
+    <string name="down">↓ Download</string>
+    <string name="up">↑ Upload</string>
+    <string name="rate">%s/s</string>
+    <string name="peak">peak %s/s</string>
+    <string name="data_usage">Data usage</string>
+    <string name="month">Month</string>
+    <string name="today">Today</string>
+    <string name="na">—</string>
+    <string name="allow">hold to allow</string>
+    <string name="quota_gb">Quota (GB)</string>
+    <string name="reset_day">Reset day (1–28)</string>
+    <string name="edit_month">Month data</string>
+    <string name="edit_day">Daily data</string>
+    <string name="auto_quota">Auto</string>
+    <string name="save">Save</string>
+    <string name="cancel">Cancel</string>
+    <string name="hotspot">Hotspot</string>
+    <string name="phone">Phone</string>
+    <string name="messages">Messages</string>
+    <string name="browser">Browser</string>
+    <string name="settings">Settings</string>
+    <string name="pick_app">Choose app</string>
+    <string name="add">Add</string>
+    <string name="no_app">No app</string>
+    <string name="all_apps">All apps</string>
+    <string name="back">Back</string>
+    <string name="hold_hint">Hold to change</string>
+    <string name="cannot_open">Cannot open this</string>
+</resources>
