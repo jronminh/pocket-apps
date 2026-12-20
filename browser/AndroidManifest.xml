@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="local.browser" android:versionCode="3" android:versionName="3">
+    package="local.browser" android:versionCode="4" android:versionName="4">
     <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="29" />
     <uses-permission android:name="android.permission.INTERNET" />
     <application android:label="Browser" android:icon="@mipmap/browser" android:theme="@style/Browser"
@@ -23,6 +23,16 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="http" />
                 <data android:scheme="https" />
+            </intent-filter>
+            <!-- Some senders specify a media type as well as a web URL. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="http" />
+                <data android:scheme="https" />
+                <data android:mimeType="video/mp4" />
+                <data android:mimeType="audio/mpeg" />
             </intent-filter>
         </activity>
     </application>

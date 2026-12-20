@@ -11,6 +11,8 @@ import android.os.Bundle;
 import android.os.Environment;
 import android.text.format.Formatter;
 import android.view.View;
+import android.view.ViewGroup;
+import android.view.WindowManager;
 import android.view.inputmethod.InputMethodManager;
 import android.webkit.CookieManager;
 import android.webkit.MimeTypeMap;
@@ -35,6 +37,9 @@ public class Browser extends Activity {
     private EditText address;
     private ProgressBar progress;
     private AlertDialog ask;
+    private View fullscreen;
+    private WebChromeClient.CustomViewCallback fullscreenCallback;
+    private int previousUi;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -55,6 +60,30 @@ public class Browser extends Activity {
         s.setAllowContentAccess(false);
         web.setWebViewClient(new Pages());
         web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public void onShowCustomView(View view, CustomViewCallback callback) {
+                if (fullscreen != null || isFinishing() || isDestroyed()) {
+                    callback.onCustomViewHidden();
+                    return;
+                }
+                fullscreen = view;
+                fullscreenCallback = callback;
+                View decor = getWindow().getDecorView();
+                previousUi = decor.getSystemUiVisibility();
+                view.setBackgroundColor(android.graphics.Color.BLACK);
+                addContentView(view, new ViewGroup.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+                getWindow().addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
+                decor.setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN
+                        | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY);
+                view.requestFocus();
+            }
+
+            @Override
+            public void onHideCustomView() {
+                leaveFullscreen();
+            }
+
             @Override
             public void onProgressChanged(WebView view, int percent) {
                 progress.setProgress(percent);
@@ -87,6 +116,7 @@ public class Browser extends Activity {
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
+        if (URLUtil.isNetworkUrl(intent.getDataString())) leaveFullscreen();
         openIntent(intent);
     }
 
@@ -98,12 +128,27 @@ public class Browser extends Activity {
 
     @Override
     public void onBackPressed() {
-        if (web.canGoBack()) web.goBack();
+        if (fullscreen != null) leaveFullscreen();
+        else if (web.canGoBack()) web.goBack();
         else finishAndRemoveTask();
+    }
+
+    private void leaveFullscreen() {
+        if (fullscreen == null) return;
+        WebChromeClient.CustomViewCallback callback = fullscreenCallback;
+        View view = fullscreen;
+        fullscreen = null;
+        fullscreenCallback = null;
+        if (view.getParent() instanceof ViewGroup) ((ViewGroup) view.getParent()).removeView(view);
+        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
+        getWindow().getDecorView().setSystemUiVisibility(previousUi);
+        web.requestFocus();
+        callback.onCustomViewHidden();
     }
 
     @Override
     protected void onDestroy() {
+        leaveFullscreen();
         if (ask != null) ask.dismiss();
         web.destroy();
         super.onDestroy();
