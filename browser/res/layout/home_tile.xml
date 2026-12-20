@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+    android:orientation="vertical" android:gravity="center_horizontal"
+    android:paddingHorizontal="3dp" android:paddingVertical="10dp"
+    android:background="?android:attr/selectableItemBackground" android:focusable="true">
+    <FrameLayout android:layout_width="48dp" android:layout_height="48dp"
+        android:background="@drawable/home_circle">
+        <ImageView android:id="@+id/home_icon"
+            android:layout_width="28dp" android:layout_height="28dp"
+            android:layout_gravity="center" android:scaleType="fitCenter"
+            android:importantForAccessibility="no" />
+        <TextView android:id="@+id/home_letter"
+            android:layout_width="match_parent" android:layout_height="match_parent"
+            android:gravity="center" android:includeFontPadding="false"
+            android:textColor="@color/accent" android:textSize="21sp"
+            android:fontFamily="sans-serif-medium" android:importantForAccessibility="no" />
+    </FrameLayout>
+    <TextView android:id="@+id/home_label"
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="7dp" android:gravity="center"
+        android:maxLines="1" android:ellipsize="end"
+        android:textColor="@color/text" android:textSize="13sp" />
+</LinearLayout>

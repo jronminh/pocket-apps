@@ -2,7 +2,6 @@ package local.browser;
 
 import android.app.AlertDialog;
 import android.app.Dialog;
-import android.app.DownloadManager;
 import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.ClipboardManager;
@@ -14,8 +13,7 @@ import android.os.Looper;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.view.Gravity;
-import android.view.Menu;
-import android.view.MenuItem;
+import android.view.ViewGroup;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
@@ -27,45 +25,87 @@ import android.webkit.WebView;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
-import android.widget.PopupMenu;
+import android.widget.BaseAdapter;
+import android.widget.CheckBox;
+import android.widget.ListPopupWindow;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import java.util.ArrayList;
+
 /** Page actions use the WebView that was active when the menu opened. */
 final class Actions {
-    private static MenuItem item(Menu menu, int title, boolean enabled, Runnable action) {
-        return menu.add(title).setEnabled(enabled).setOnMenuItemClickListener(i -> {
-            action.run();
-            return true;
-        });
+    private static void icon(View row, int id, boolean enabled, ListPopupWindow popup, Runnable action) {
+        View button = row.findViewById(id);
+        button.setEnabled(enabled);
+        button.setAlpha(enabled ? 1f : 0.35f);
+        button.setTooltipText(button.getContentDescription());
+        button.setOnClickListener(v -> { popup.dismiss(); action.run(); });
     }
 
-    static void show(Browser b, View anchor, WebView web) {
-        PopupMenu popup = new PopupMenu(b, anchor, Gravity.END);
-        Menu menu = popup.getMenu();
+    private static final class Items extends BaseAdapter {
+        final Browser browser;
+        final ListPopupWindow popup;
+        final ArrayList<View> rows = new ArrayList<>();
+
+        Items(Browser browser, ListPopupWindow popup) {
+            this.browser = browser;
+            this.popup = popup;
+        }
+
+        public int getCount() { return rows.size(); }
+        public View getItem(int position) { return rows.get(position); }
+        public long getItemId(int position) { return position; }
+        public View getView(int position, View recycled, ViewGroup parent) { return getItem(position); }
+
+        LinearLayout add(int title, Runnable action) {
+            LinearLayout row = (LinearLayout) browser.getLayoutInflater().inflate(R.layout.tab, null);
+            row.setBackgroundColor(browser.getColor(R.color.surface));
+            row.setMinimumHeight(Math.round(48 * browser.getResources().getDisplayMetrics().density));
+            row.findViewById(R.id.close).setVisibility(View.GONE);
+            ((TextView) row.findViewById(R.id.title)).setText(title);
+            row.setOnClickListener(v -> { popup.dismiss(); action.run(); });
+            rows.add(row);
+            return row;
+        }
+    }
+
+    static void show(Browser b, WebView web) {
+        ListPopupWindow popup = b.popup(b.findViewById(R.id.menu));
+        Items menu = new Items(b, popup);
         String url = web.getUrl();
         boolean page = URLUtil.isNetworkUrl(url);
-        WebSettings settings = web.getSettings();
-        boolean desktop = !settings.getUserAgentString().contains("Android");
-        item(menu, R.string.new_tab, true, () -> b.newTab(null));
-        item(menu, R.string.forward, web.canGoForward(), web::goForward);
-        item(menu, R.string.find_page, page, () -> find(b, web));
-        item(menu, R.string.desktop_site, page, () -> {
-            String ua = settings.getUserAgentString();
-            settings.setUserAgentString(desktop ? null : ua
-                    .replaceFirst("\\([^)]*Android[^)]*\\)", "(X11; Linux x86_64)")
-                    .replace(" Mobile", ""));
-            web.reload();
-        }).setCheckable(true).setChecked(desktop);
-        item(menu, R.string.copy_link, page, () -> copy(b, url));
-        item(menu, R.string.share_link, page, () -> share(b, url));
-        item(menu, R.string.open_in, page, () -> {
-            Intent view = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
-            launch(b, Intent.createChooser(view, b.getString(R.string.open_in))
-                    .putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, new ComponentName[]{b.getComponentName()}));
-        });
-        item(menu, R.string.downloads, true, () -> launch(b, new Intent(DownloadManager.ACTION_VIEW_DOWNLOADS)));
-        item(menu, R.string.exit, true, b::exitSession);
+        View icons = b.getLayoutInflater().inflate(R.layout.action_icons, null);
+        icon(icons, R.id.back, web.canGoBack(), popup, () -> { b.focusPage(); web.goBack(); });
+        icon(icons, R.id.forward, web.canGoForward(), popup, () -> { b.focusPage(); web.goForward(); });
+        b.bindReload(icons.findViewById(R.id.reload));
+        menu.rows.add(icons);
+        if (page) {
+            menu.add(R.string.pin_home, () -> b.pinPage(web));
+            menu.add(R.string.find_page, () -> find(b, web));
+            WebSettings settings = web.getSettings();
+            boolean desktop = !settings.getUserAgentString().contains("Android");
+            LinearLayout desktopRow = menu.add(R.string.desktop_site, () -> {
+                String ua = settings.getUserAgentString();
+                settings.setUserAgentString(desktop ? null : ua
+                        .replaceFirst("\\([^)]*Android[^)]*\\)", "(X11; Linux x86_64)")
+                        .replace(" Mobile", ""));
+                web.reload();
+            });
+            CheckBox check = new CheckBox(b);
+            check.setChecked(desktop);
+            check.setClickable(false);
+            check.setFocusable(false);
+            desktopRow.addView(check, Math.round(48 * b.getResources().getDisplayMetrics().density), -1);
+            menu.add(R.string.open_in, () -> {
+                Intent view = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
+                launch(b, Intent.createChooser(view, b.getString(R.string.open_in))
+                        .putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, new ComponentName[]{b.getComponentName()}));
+            });
+        }
+        menu.add(R.string.settings, b::openSettings);
+        menu.add(R.string.exit, b::exitSession);
+        popup.setAdapter(menu);
         popup.show();
     }
 
@@ -102,7 +142,7 @@ final class Actions {
             Toast.makeText(b, R.string.link_copied, Toast.LENGTH_SHORT).show();
     }
 
-    private static void share(Browser b, String url) {
+    static void share(Browser b, String url) {
         launch(b, Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain")
                 .putExtra(Intent.EXTRA_TEXT, url), null));
     }
@@ -128,9 +168,9 @@ final class Actions {
         row.addView(query, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
         TextView count = new TextView(b);
         row.addView(count);
-        Button previous = button(row, "↑", R.string.previous_match);
-        Button next = button(row, "↓", R.string.next_match);
-        button(row, "×", android.R.string.cancel).setOnClickListener(v -> dialog.dismiss());
+        Button previous = button(row, "Ã¢â€ â€˜", R.string.previous_match);
+        Button next = button(row, "Ã¢â€ â€œ", R.string.next_match);
+        button(row, "Ãƒâ€”", android.R.string.cancel).setOnClickListener(v -> dialog.dismiss());
         previous.setOnClickListener(v -> web.findNext(false));
         next.setOnClickListener(v -> web.findNext(true));
         web.setFindListener((index, total, done) -> {

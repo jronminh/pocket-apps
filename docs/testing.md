@@ -17,6 +17,51 @@ Both secondary phones lacked a SIM during the test. Live tethered speed and
 default Home behavior remain unverified there. Dashboard 17 has only been
 tested on the S10e. Battery savings have not been measured.
 
+### Browser 6, 2026-12-20
+
+Galaxy S21 FE, Sharp 701SH and Xperia XZ1 Compact were upgraded from v5.
+The S10e was excluded. The initial review build was 49,569 bytes. Host checks
+passed. The final build was reinstalled and Settings, Exit, a clean probe
+and the empty homepage were rechecked. No Browser crash entries were found.
+
+The compact menu build (53,638 bytes) passed host checks. On all three
+phones in portrait the popups occupied 47–50% of the screen width. The
+accented New tab row opened a blank tab. Switching to the original page
+and closing the blank tab left one tab. The address bar Share button opened
+the Android chooser and was hidden on blank tabs and while editing the URL.
+
+The earlier menu build (52,743 bytes) passed host checks and was installed
+on the same three phones. Both popups hid the keyboard where visible.
+From an edited address, menu Back and Forward navigated to the expected
+pages. An earlier build left the old URL selected after Back. The retest
+showed the correct address. A delayed HTTP response changed Stop to Reload
+while the menu stayed open. Share opened Android's chooser without sending
+anything. New tab, tab selection and Exit worked. No Browser crash entries
+were found.
+
+During the v6 pass on all three devices:
+
+- Pin eight local test pages via the menu. Check two rows of four, including
+  with the keyboard open on the Xperia and Samsung. Hold a tile to move it,
+  rename it and open it. All eight survived clearing. Remove the test pins.
+- Switch light and dark themes and return to the active page. Scroll down
+  and up to hide and show the toolbar. Switch to Google, exit and reopen
+  Settings to verify persistence. Restore system theme and DuckDuckGo.
+- Set a persistent cookie and localStorage marker on one page. Probe a
+  different path on the same origin after Exit and after closing the last
+  tab. Both markers were absent with Clear data on exit enabled (the upgrade
+  default) and present with it disabled. Each new session had one tab.
+- With automatic clearing off, confirm Clear browsing data with nine tabs.
+  One blank tab remained, the renamed and reordered pins and preferences
+  survived and the probe found neither marker. Restore automatic clearing.
+
+All devices had v5. A host test with simulated package metadata covered
+equal, different, missing and unknown installation times and both saved
+preferences. An update before first launch can look like an upgrade and
+defaults to clearing. No device was wiped to test a clean install.
+The fixture had no favicon. Live account logins, physical file preservation,
+third-party cookie behavior and the system default chooser were not exercised.
+
 ### Browser 5, 2026-12-20
 
 Tested on Galaxy S21 FE (Android 15, WebView 131, light), Sharp 701SH

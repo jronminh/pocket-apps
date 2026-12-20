@@ -12,6 +12,13 @@
     <string name="link_copied">Link copied</string>
     <string name="share_link">Share</string>
     <string name="open_in">Open in…</string>
-    <string name="downloads">Downloads</string>
+    <string name="back">Back</string>
+    <style name="ActionIcon">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:layout_height">48dp</item>
+        <item name="android:tint">@color/text</item>
+        <item name="android:background">?android:attr/selectableItemBackgroundBorderless</item>
+    </style>
     <string name="exit">Exit</string>
 </resources>

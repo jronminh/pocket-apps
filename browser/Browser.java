@@ -3,13 +3,16 @@ package local.browser;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.DownloadManager;
+import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.net.Uri;
 import android.net.http.SslError;
 import android.os.Bundle;
 import android.os.Environment;
 import android.text.format.Formatter;
+import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
@@ -35,15 +38,20 @@ import android.widget.Toast;
 
 import java.util.ArrayList;
 
-/** One in-memory browsing session. Only downloads survive an explicit exit. */
+/** Tabs live for one session. Site data retention is independent of pins and settings. */
 public class Browser extends Activity {
-    private static final String SEARCH = "https://duckduckgo.com/?q=";
+    private static final int SETTINGS = 1;
+    private SharedPreferences prefs;
+    private int theme;
+    private Home home;
+    private View toolbar;
     private static final String APK = "application/vnd.android.package-archive";
 
     private final ArrayList<WebView> tabs = new ArrayList<>();
     private FrameLayout pages;
     private TextView count;
     private ImageButton reload;
+    private ImageButton share;
     private ListPopupWindow picker;
     private WebView web;
     private boolean ready;
@@ -57,13 +65,29 @@ public class Browser extends Activity {
     private int previousUi;
 
     @Override
+    protected void attachBaseContext(Context base) {
+        super.attachBaseContext(Options.themed(base));
+    }
+
+    @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        Options.initialize(this);
+        prefs = Options.prefs(this);
+        theme = prefs.getInt("theme", 0);
         setContentView(R.layout.main);
+        toolbar = findViewById(R.id.toolbar);
         pages = findViewById(R.id.pages);
+        home = new Home(this);
+        pages.addView(home.view());
         count = findViewById(R.id.tabs);
-        reload = findViewById(R.id.reload);
+
         address = findViewById(R.id.address);
+        share = findViewById(R.id.share);
+        share.setOnClickListener(v -> {
+            String url = web.getUrl();
+            if (URLUtil.isNetworkUrl(url)) Actions.share(this, url);
+        });
         progress = findViewById(R.id.progress);
 
         address.setOnEditorActionListener((v, action, event) -> {
@@ -76,40 +100,108 @@ public class Browser extends Activity {
             displayUrl(web.getUrl());
             if (focused) address.selectAll();
         });
-        reload.setOnClickListener(v -> {
-            if (web.getProgress() < 100) {
-                web.stopLoading();
-                loading(100);
-            } else web.reload();
-        });
         count.setOnClickListener(v -> showTabs());
         count.setOnLongClickListener(v -> { newTab(null); return true; });
-        findViewById(R.id.menu).setOnClickListener(v -> Actions.show(this, v, web));
+        findViewById(R.id.menu).setOnClickListener(v -> Actions.show(this, web));
 
-        // Never restore URLs from a dead process. Queue incoming links until cleanup completes.
+        // Only a live activity recreation (e.g. theme change) can carry tabs across.
+        Session previous = (Session) getLastNonConfigurationInstance();
+        if (previous != null) {
+            for (Bundle saved : previous.pages) {
+                WebView page = createPage();
+                tabs.add(page);
+                pages.addView(page);
+                if (!saved.isEmpty()) page.restoreState(saved);
+                if (tabs.size() - 1 != previous.active) page.onPause();
+            }
+            web = tabs.get(previous.active);
+            ready = true;
+            showTab(web);
+            return;
+        }
         String initial = state == null ? getIntent().getDataString() : null;
         if (URLUtil.isNetworkUrl(initial)) pending.add(initial);
+        startSession(prefs.getBoolean("clear", true));
+    }
+
+    private static final class Session {
+        final ArrayList<Bundle> pages = new ArrayList<>();
+        int active;
+    }
+
+    @Override
+    public Object onRetainNonConfigurationInstance() {
+        if (exiting || !ready) return null;
+        Session session = new Session();
+        session.active = tabs.indexOf(web);
+        for (WebView page : tabs) {
+            Bundle saved = new Bundle();
+            page.saveState(saved);
+            session.pages.add(saved);
+        }
+        return session;
+    }
+
+    private void startSession(boolean clear) {
+        ready = false;
         web = createPage();
         tabs.add(web);
         pages.addView(web);
         showTab(web);
-        address.setEnabled(false);
-        count.setEnabled(false);
-        findViewById(R.id.menu).setEnabled(false);
-        clearSessionData();
-        CookieManager.getInstance().removeAllCookies(done -> {
-            if (isDestroyed() || exiting) return;
-            ready = true;
-            address.setEnabled(true);
-            count.setEnabled(true);
-            findViewById(R.id.menu).setEnabled(true);
-            if (pending.isEmpty()) focusAddress();
-            else {
-                open(pending.get(0));
-                for (int i = 1; i < pending.size(); i++) newTab(pending.get(i));
-                pending.clear();
-            }
-        });
+        if (clear) {
+            address.setEnabled(false);
+            count.setEnabled(false);
+            home.view().setVisibility(View.GONE);
+            findViewById(R.id.menu).setEnabled(false);
+            clearSessionData();
+            CookieManager.getInstance().removeAllCookies(done -> sessionReady());
+        } else sessionReady();
+    }
+
+    private void sessionReady() {
+        if (isDestroyed() || exiting) return;
+        ready = true;
+        address.setEnabled(true);
+        count.setEnabled(true);
+        findViewById(R.id.menu).setEnabled(true);
+        if (pending.isEmpty()) {
+            home.view().setVisibility(View.VISIBLE);
+            focusAddress();
+        } else {
+            open(pending.get(0));
+            for (int i = 1; i < pending.size(); i++) newTab(pending.get(i));
+            pending.clear();
+        }
+        if (theme != prefs.getInt("theme", 0)) recreate();
+    }
+
+    void pinPage(WebView page) {
+        home.pin(page);
+    }
+
+    void openSettings() {
+        getSystemService(InputMethodManager.class).hideSoftInputFromWindow(address.getWindowToken(), 0);
+        startActivityForResult(new Intent(this, SettingsActivity.class), SETTINGS);
+    }
+
+    @Override
+    protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request, result, data);
+        if (request != SETTINGS || exiting) return;
+        if (result == RESULT_OK) {
+            destroyTabs();
+            startSession(true);
+        } else if (theme != prefs.getInt("theme", 0)) {
+            recreate();
+        } else {
+            for (WebView page : tabs) applyPreferences(page);
+            if (!address.hasFocus()) displayUrl(web.getUrl());
+        }
+    }
+
+    private void applyPreferences(WebView page) {
+        page.getSettings().setJavaScriptEnabled(prefs.getBoolean("js", true));
+        CookieManager.getInstance().setAcceptThirdPartyCookies(page, !prefs.getBoolean("block", true));
     }
 
     private WebView createPage() {
@@ -117,7 +209,12 @@ public class Browser extends Activity {
         page.setVisibility(View.INVISIBLE);
         page.setOnLongClickListener(v -> Actions.longPress(this, page));
         WebSettings s = page.getSettings();
-        s.setJavaScriptEnabled(true);
+        applyPreferences(page);
+        page.setOnScrollChangeListener((v, x, y, oldX, oldY) -> {
+            if (page != web || fullscreen != null || address.hasFocus() || !prefs.getBoolean("hide", true)) return;
+            if (y <= 0 || y < oldY) toolbar.setVisibility(View.VISIBLE);
+            else if (y > oldY && y > toolbar.getHeight()) toolbar.setVisibility(View.GONE);
+        });
         s.setDomStorageEnabled(true);
         s.setUseWideViewPort(true);
         s.setLoadWithOverviewMode(true);
@@ -166,13 +263,34 @@ public class Browser extends Activity {
         boolean busy = percent < 100;
         progress.setProgress(percent);
         progress.setVisibility(busy ? View.VISIBLE : View.INVISIBLE);
+        if (reload != null) updateReload(busy);
+    }
+
+    private void updateReload(boolean busy) {
         reload.setImageResource(busy ? R.drawable.stop : R.drawable.reload);
-        reload.setContentDescription(getString(busy ? R.string.stop : R.string.reload));
-        reload.setVisibility(busy || web.getUrl() != null ? View.VISIBLE : View.GONE);
+        String label = getString(busy ? R.string.stop : R.string.reload);
+        reload.setContentDescription(label);
+        reload.setTooltipText(label);
+        reload.setEnabled(busy || web.getUrl() != null);
+        reload.setAlpha(reload.isEnabled() ? 1f : 0.35f);
+    }
+
+    void bindReload(ImageButton button) {
+        reload = button;
+        updateReload(progress.getVisibility() == View.VISIBLE);
+        button.setOnClickListener(v -> {
+            picker.dismiss();
+            focusPage();
+            if (progress.getVisibility() == View.VISIBLE) {
+                web.stopLoading();
+                loading(100);
+            } else web.reload();
+        });
     }
 
     private void displayUrl(String url) {
         boolean compact = !address.hasFocus() && URLUtil.isNetworkUrl(url);
+        share.setVisibility(compact ? View.VISIBLE : View.GONE);
         Uri uri = compact ? Uri.parse(url) : null;
         String host = compact ? uri.getHost() : null;
         int icon = 0;
@@ -182,7 +300,7 @@ public class Browser extends Activity {
                     ? R.drawable.lock : R.drawable.info;
         }
         address.setCompoundDrawablesRelativeWithIntrinsicBounds(icon, 0, 0, 0);
-        address.setText(host != null ? host : url);
+        address.setText(host != null && !prefs.getBoolean("full", false) ? host : url);
     }
 
     void newTab(String url) {
@@ -212,6 +330,8 @@ public class Browser extends Activity {
             web = page;
             web.onResume();
         }
+        toolbar.setVisibility(View.VISIBLE);
+        home.view().setVisibility(web.getUrl() == null ? View.VISIBLE : View.GONE);
         web.setVisibility(web.getUrl() == null ? View.INVISIBLE : View.VISIBLE);
         updateCount();
         if (web.getUrl() == null) address.requestFocus();
@@ -225,19 +345,33 @@ public class Browser extends Activity {
         count.setContentDescription(getString(R.string.tabs, tabs.size()));
     }
 
-    private void focusPage() {
+    void focusPage() {
         web.requestFocus();
         getSystemService(InputMethodManager.class).hideSoftInputFromWindow(web.getWindowToken(), 0);
     }
 
-    private void showTabs() {
+    ListPopupWindow popup(View anchor) {
+        getSystemService(InputMethodManager.class).hideSoftInputFromWindow(anchor.getWindowToken(), 0);
+        if (picker != null) picker.dismiss();
         picker = new ListPopupWindow(this);
-        picker.setAnchorView(count);
+        picker.setAnchorView(anchor);
+        picker.setDropDownGravity(Gravity.END);
         picker.setModal(true);
         picker.setInputMethodMode(ListPopupWindow.INPUT_METHOD_NOT_NEEDED);
-        picker.setContentWidth(Math.min(pages.getWidth() * 4 / 5,
-                Math.round(300 * getResources().getDisplayMetrics().density)));
-        picker.setAdapter(new BaseAdapter() {
+        int width = pages.getWidth();
+        int preferred = Math.round(180 * getResources().getDisplayMetrics().density);
+        picker.setContentWidth(Math.max(width / 3, Math.min(width / 2, preferred)));
+        picker.setOnDismissListener(() -> { reload = null; picker = null; });
+        return picker;
+    }
+
+    private void showTabs() {
+        ListPopupWindow popup = popup(count);
+        View add = getLayoutInflater().inflate(R.layout.new_tab, null);
+        add.setOnClickListener(v -> { popup.dismiss(); newTab(null); });
+        popup.setPromptPosition(ListPopupWindow.POSITION_PROMPT_ABOVE);
+        popup.setPromptView(add);
+        popup.setAdapter(new BaseAdapter() {
             public int getCount() { return tabs.size(); }
             public WebView getItem(int position) { return tabs.get(position); }
             public long getItemId(int position) { return position; }
@@ -249,14 +383,14 @@ public class Browser extends Activity {
                 if (title == null) title = getString(R.string.new_tab);
                 ((TextView) row.findViewById(R.id.title)).setText(title);
                 row.setBackgroundColor(getColor(page == web ? R.color.field : R.color.surface));
-                row.setOnClickListener(v -> { picker.dismiss(); showTab(page); });
+                row.setOnClickListener(v -> { popup.dismiss(); showTab(page); });
                 View close = row.findViewById(R.id.close);
                 close.setContentDescription(getString(R.string.close_named, title));
-                close.setOnClickListener(v -> { picker.dismiss(); closeTab(page); });
+                close.setOnClickListener(v -> { popup.dismiss(); closeTab(page); });
                 return row;
             }
         });
-        picker.show();
+        popup.show();
     }
 
     private void closeTab(WebView page) {
@@ -277,7 +411,7 @@ public class Browser extends Activity {
         leaveFullscreen();
         if (picker != null) picker.dismiss();
         if (!ready) pending.add(url);
-        else if (web.getUrl() == null && address.length() == 0) open(url);
+        else if (!prefs.getBoolean("external", true) || (web.getUrl() == null && address.length() == 0)) open(url);
         else newTab(url);
     }
 
@@ -302,17 +436,21 @@ public class Browser extends Activity {
             page.stopLoading();
             page.onPause();
         }
-        clearSessionData();
+        boolean clear = prefs.getBoolean("clear", true);
+        if (clear) clearSessionData();
         destroyTabs();
-        CookieManager.getInstance().removeAllCookies(null);
+        if (clear) CookieManager.getInstance().removeAllCookies(null);
+        else CookieManager.getInstance().flush();
         finishAndRemoveTask();
     }
 
     private void destroyTabs() {
         if (picker != null) picker.dismiss();
         if (ask != null) ask.dismiss();
-        pages.removeAllViews();
-        for (WebView page : tabs) page.destroy();
+        for (WebView page : tabs) {
+            pages.removeView(page);
+            page.destroy();
+        }
         tabs.clear();
         web = null;
     }
@@ -337,7 +475,9 @@ public class Browser extends Activity {
         super.onDestroy();
     }
 
-    private void open(String url) {
+    void open(String url) {
+        toolbar.setVisibility(View.VISIBLE);
+        home.view().setVisibility(View.GONE);
         web.setVisibility(View.VISIBLE);
         focusPage();
         displayUrl(url);
@@ -345,11 +485,11 @@ public class Browser extends Activity {
     }
 
     /** An address is opened, anything else is searched. Bare IPs and localhost get http: LAN devices rarely have https. */
-    private static String toUrl(String text) {
+    private String toUrl(String text) {
         if (text.matches("(?i)https?://\\S+")) return text;
         if (text.matches("(?i)(localhost|\\d{1,3}(\\.\\d{1,3}){3})(:\\d+)?([/?#]\\S*)?")) return "http://" + text;
         if (text.matches("[^\\s/?#@]+\\.[^\\s/?#@.]{2,}([/?#]\\S*)?")) return "https://" + text;
-        return SEARCH + Uri.encode(text);
+        return Options.search(prefs) + Uri.encode(text);
     }
 
     private void askDownload(String url, String agent, String disposition, String type, long size) {
@@ -407,6 +547,7 @@ public class Browser extends Activity {
 
         @Override
         public void onPageStarted(WebView view, String url, Bitmap icon) {
+            if (view == web) toolbar.setVisibility(View.VISIBLE);
             if (view == web && !address.hasFocus()) displayUrl(url);
         }
 

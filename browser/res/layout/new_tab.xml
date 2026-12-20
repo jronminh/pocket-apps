@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<TextView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:minHeight="48dp" android:gravity="center_vertical"
+    android:paddingHorizontal="12dp" android:drawablePadding="8dp"
+    android:drawableStart="@drawable/new_tab" android:drawableTint="@color/accent"
+    android:text="@string/new_tab" android:textColor="@color/accent"
+    android:fontFamily="sans-serif-medium" android:textSize="16sp"
+    android:background="@color/surface" android:foreground="?android:attr/selectableItemBackground" />

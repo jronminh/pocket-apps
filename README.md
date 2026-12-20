@@ -33,13 +33,25 @@ Hotspot requests no permissions. It relies on the tethering page in
 `com.android.settings`. Use the system switches to start or stop sharing.
 
 Browser requires a working, up-to-date WebView. Bare hostnames use HTTPS,
-local IP addresses use HTTP and search terms go to DuckDuckGo. Tap the tab
+local IP addresses use HTTP and search terms go to DuckDuckGo by default. Tap the tab
 count to switch or close tabs, or hold it to open a new tab. Hold a link
 to open it in another tab. Tap the address to edit the full URL.
+Tap Share in the address bar or **New tab** at the top of the tab list.
+The menu's top row contains Back, Forward and Reload or Stop.
+Hold a link to copy its address directly.
 Back leaves fullscreen first, then follows page history or closes the tab.
-Tabs share site data. Exit or closing the last tab ends the session and
-requests clearing cookies, web storage and cache. Browser repeats cleanup
-at fresh launch because Android can kill the process without a callback.
+Use **Add** on a blank tab or **Pin to homepage** on a page to save up to
+eight shortcuts. Hold one to edit, move, remove or open it in a new tab.
+The homepage uses saved icons or initials and makes no requests to pinned sites.
+
+Open **Settings** from the menu to choose a search engine, theme and browsing
+preferences. Tabs share site data and close when the session ends. New installs
+keep site data by default. Upgrades from v5 keep **Clear data on exit** on.
+When enabled, Browser requests clearing cookies, web storage and cache on
+Exit, on closing the last tab and again at fresh launch. Android may kill
+the process without a callback. **Clear browsing data** closes all tabs and
+starts a new session. Both clearing methods preserve settings and pins,
+including their saved URLs and icons.
 Downloads remain in the public Download folder. Downloads
 can carry cookies across redirects. See [Browser.java](browser/Browser.java).
 
