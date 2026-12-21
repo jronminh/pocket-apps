@@ -29,7 +29,7 @@ final class ShellSession implements SessionClient {
     final boolean closeOnExit;
     float sizeSp;
     boolean restartRequested;
-    SessionClient client;
+    MainActivity client;
 
     private final String executable;
     private final String fallbackMessage;
@@ -117,8 +117,17 @@ final class ShellSession implements SessionClient {
         if (!etc.isDirectory() && !etc.mkdirs()) throw new IOException("Cannot create " + etc);
         String rc = "";
         if (sourceSystem && SYSTEM_RC.isFile()) {
-            rc = ". /system/etc/mkshrc\n";
+            // The system file exports its own TERM; keep the one from Settings.
+            rc = "_term_TERM=$TERM\n. /system/etc/mkshrc\nexport TERM=$_term_TERM\nunset _term_TERM\n";
         }
+        // Shorter prompt: ~ for HOME, the last exit code when non-zero, $ or #.
+        rc += "if (( USER_ID )); then PS1='$'; else PS1='#'; fi\n"
+                + "PS1='${|\n\tlocal e=$? p=${PWD:-?}\n\t(( e )) && REPLY+=\"$e|\"\n"
+                + "\tif [[ $p = \"$HOME\" ]]; then p=\\~\n"
+                // No '!' here: mksh replaces it with the history number in PS1.
+                + "\telif [[ $HOME = / ]]; then :\n"
+                + "\telif [[ $p = \"$HOME\"/* ]]; then p=\\~${p#\"$HOME\"}; fi\n"
+                + "\tREPLY+=$p\n\treturn $e\n} '\"$PS1 \"\n";
         rc += "if [ -f \"$HOME/.shrc\" ]; then . \"$HOME/.shrc\"; fi\n";
         File file = new File(etc, "mkshrc");
         AtomicFile atomicFile = new AtomicFile(file);
@@ -158,7 +167,8 @@ final class ShellSession implements SessionClient {
     }
 
     @Override public void onSessionFinished(TerminalSession session) {
-        if (client != null) client.onSessionFinished(session);
+        SessionService.onShellFinished(this);
+        MainActivity.onShellFinished(this);
     }
 
     @Override public void onCopyTextToClipboard(TerminalSession session, String text) {

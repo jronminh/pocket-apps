@@ -7,11 +7,13 @@ import android.content.ClipboardManager;
 import android.content.Intent;
 import android.os.Bundle;
 import android.util.TypedValue;
+import android.view.ContextMenu;
 import android.view.KeyEvent;
 import android.view.Menu;
 import android.view.MenuItem;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.WindowManager;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.Button;
 import android.widget.LinearLayout;
@@ -29,6 +31,8 @@ import java.io.IOException;
 public final class MainActivity extends Activity implements TerminalViewClient, SessionClient {
     private static final int SETTINGS = 1;
     private static final int RESTART = 2;
+    private static final int PASTE = 3;
+    private static final int RESET = 4;
 
     private static ShellSession active;
     private TerminalView view;
@@ -57,12 +61,27 @@ public final class MainActivity extends Activity implements TerminalViewClient, 
             return handled;
         });
         layout.addView(view, new LinearLayout.LayoutParams(-1, 0, 1));
-        layout.addView(extraKeys(), new LinearLayout.LayoutParams(-1, dp(48)));
+        layout.addView(extraKeys(), new LinearLayout.LayoutParams(-1, -2));
         setContentView(layout);
         view.requestFocus();
+        registerForContextMenu(view);
+        // On Android 13+ a targetSdk 29 app is asked for notification permission
+        // only after it creates a channel while an activity is in front.
+        SessionService.createChannel(this);
         view.addOnLayoutChangeListener((v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
             if (!startError && view.getCurrentSession() == null) connect();
         });
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        int flag = WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON;
+        if (SettingsActivity.preferences(this).getBoolean(SettingsActivity.KEEP_SCREEN_ON, false)) {
+            getWindow().addFlags(flag);
+        } else {
+            getWindow().clearFlags(flag);
+        }
     }
 
     private void connect() {
@@ -73,12 +92,6 @@ public final class MainActivity extends Activity implements TerminalViewClient, 
             if (active.restartRequested || fallback) {
                 active.client = null;
                 active = null;
-            } else if (active.closeOnExit) {
-                // Forget the finished session so the next launch starts a new one.
-                active.client = null;
-                active = null;
-                finish();
-                return;
             }
         }
         if (active != null && view.getCurrentSession() == active.terminal) return;
@@ -87,10 +100,12 @@ public final class MainActivity extends Activity implements TerminalViewClient, 
         view.attachSession(null);
         clearModifiers();
         try {
-            if (active == null) active = new ShellSession(this, fallback);
+            boolean starting = active == null;
+            if (starting) active = new ShellSession(this, fallback);
             active.client = this;
             view.setTextSize(textPixels(active.sizeSp));
             view.attachSession(active.terminal);
+            if (starting) startForegroundService(new Intent(this, SessionService.class));
         } catch (IOException | RuntimeException | LinkageError error) {
             android.util.Log.e("Terminal", getString(R.string.startup_error), error);
             if (active != null) {
@@ -104,6 +119,27 @@ public final class MainActivity extends Activity implements TerminalViewClient, 
                     .setMessage(R.string.startup_error)
                     .setPositiveButton(android.R.string.ok, null)
                     .show();
+        }
+    }
+
+    static ShellSession runningSession() {
+        return active != null && active.terminal.getPid() > 0 ? active : null;
+    }
+
+    static void onShellFinished(ShellSession session) {
+        if (active != session) return;
+        MainActivity activity = session.client;
+        if (session.closeOnExit && !session.restartRequested && !session.failedToExec()) {
+            // Forget the finished session even if no Activity is attached.
+            session.client = null;
+            active = null;
+            if (activity != null) {
+                activity.view.stopTextSelectionMode();
+                activity.view.attachSession(null);
+                activity.finish();
+            }
+        } else if (activity != null) {
+            activity.view.post(activity::connect);
         }
     }
 
@@ -138,6 +174,38 @@ public final class MainActivity extends Activity implements TerminalViewClient, 
         return super.onOptionsItemSelected(item);
     }
 
+    // "More…" in the vendored selection bar calls view.showContextMenu().
+    @Override
+    public void onCreateContextMenu(ContextMenu menu, View v, ContextMenu.ContextMenuInfo info) {
+        super.onCreateContextMenu(menu, v, info);
+        ClipboardManager clipboard = getSystemService(ClipboardManager.class);
+        menu.add(Menu.NONE, PASTE, Menu.NONE, R.string.paste)
+                .setEnabled(clipboard != null && clipboard.hasPrimaryClip());
+        menu.add(Menu.NONE, RESET, Menu.NONE, R.string.reset_terminal);
+        menu.add(Menu.NONE, RESTART, Menu.NONE, R.string.restart);
+        menu.add(Menu.NONE, SETTINGS, Menu.NONE, R.string.settings);
+    }
+
+    @Override
+    public boolean onContextItemSelected(MenuItem item) {
+        TerminalSession session = view.getCurrentSession();
+        if (item.getItemId() == PASTE) {
+            if (session != null && session.isRunning()) session.onPasteTextFromClipboard();
+            return true;
+        }
+        if (item.getItemId() == RESET) {
+            if (session != null) session.reset();
+            return true;
+        }
+        return onOptionsItemSelected(item) || super.onContextItemSelected(item);
+    }
+
+    @Override
+    public void onContextMenuClosed(Menu menu) {
+        super.onContextMenuClosed(menu);
+        view.onContextMenuClosed(menu);
+    }
+
     private void restartSession() {
         startError = false;
         clearModifiers();
@@ -153,20 +221,30 @@ public final class MainActivity extends Activity implements TerminalViewClient, 
     }
 
     private LinearLayout extraKeys() {
-        LinearLayout row = new LinearLayout(this);
-        row.setBackgroundColor(getColor(R.color.key_row));
-        addSpecialKey(row, R.string.esc, R.string.esc, KeyEvent.KEYCODE_ESCAPE);
-        ctrl = modifier(row, R.string.ctrl);
-        alt = modifier(row, R.string.alt);
-        addSpecialKey(row, R.string.tab, R.string.tab, KeyEvent.KEYCODE_TAB);
-        addCharacterKey(row, R.string.dash, '-');
-        addCharacterKey(row, R.string.slash, '/');
-        addCharacterKey(row, R.string.pipe, '|');
-        addSpecialKey(row, R.string.left, R.string.left_key, KeyEvent.KEYCODE_DPAD_LEFT);
-        addSpecialKey(row, R.string.down, R.string.down_key, KeyEvent.KEYCODE_DPAD_DOWN);
-        addSpecialKey(row, R.string.up, R.string.up_key, KeyEvent.KEYCODE_DPAD_UP);
-        addSpecialKey(row, R.string.right, R.string.right_key, KeyEvent.KEYCODE_DPAD_RIGHT);
-        return row;
+        LinearLayout keys = new LinearLayout(this);
+        keys.setOrientation(LinearLayout.VERTICAL);
+        keys.setBackgroundColor(getColor(R.color.key_row));
+        LinearLayout top = new LinearLayout(this);
+        LinearLayout bottom = new LinearLayout(this);
+        keys.addView(top, new LinearLayout.LayoutParams(-1, dp(48)));
+        keys.addView(bottom, new LinearLayout.LayoutParams(-1, dp(48)));
+
+        addSpecialKey(top, R.string.esc, R.string.esc, KeyEvent.KEYCODE_ESCAPE);
+        addCharacterKey(top, R.string.slash, R.string.slash_key, '/');
+        addCharacterKey(top, R.string.dash, R.string.dash_key, '-');
+        addSpecialKey(top, R.string.home_key, R.string.home_key, KeyEvent.KEYCODE_MOVE_HOME);
+        addSpecialKey(top, R.string.up, R.string.up_key, KeyEvent.KEYCODE_DPAD_UP);
+        addSpecialKey(top, R.string.end_key, R.string.end_key, KeyEvent.KEYCODE_MOVE_END);
+        addSpecialKey(top, R.string.pgup, R.string.page_up_key, KeyEvent.KEYCODE_PAGE_UP);
+
+        addSpecialKey(bottom, R.string.tab, R.string.tab_key, KeyEvent.KEYCODE_TAB);
+        ctrl = modifier(bottom, R.string.ctrl);
+        alt = modifier(bottom, R.string.alt);
+        addSpecialKey(bottom, R.string.left, R.string.left_key, KeyEvent.KEYCODE_DPAD_LEFT);
+        addSpecialKey(bottom, R.string.down, R.string.down_key, KeyEvent.KEYCODE_DPAD_DOWN);
+        addSpecialKey(bottom, R.string.right, R.string.right_key, KeyEvent.KEYCODE_DPAD_RIGHT);
+        addSpecialKey(bottom, R.string.pgdn, R.string.page_down_key, KeyEvent.KEYCODE_PAGE_DOWN);
+        return keys;
     }
 
     private ToggleButton modifier(LinearLayout row, int label) {
@@ -191,12 +269,12 @@ public final class MainActivity extends Activity implements TerminalViewClient, 
         addButton(row, button, label, description);
     }
 
-    private void addCharacterKey(LinearLayout row, int label, int codePoint) {
+    private void addCharacterKey(LinearLayout row, int label, int description, int codePoint) {
         Button button = new Button(this);
         button.setOnClickListener(v -> {
             if (canType()) view.inputCodePoint(codePoint, false, false);
         });
-        addButton(row, button, label, label);
+        addButton(row, button, label, description);
     }
 
     private void addButton(LinearLayout row, Button button, int label, int description) {
@@ -211,8 +289,7 @@ public final class MainActivity extends Activity implements TerminalViewClient, 
         button.setBackgroundResource(R.drawable.extra_key);
         button.setBackgroundTintList(null);
         button.setTextColor(getColor(R.color.key_text));
-        float weight = label == R.string.ctrl ? 1.4f : 1f;
-        row.addView(button, new LinearLayout.LayoutParams(0, -1, weight));
+        row.addView(button, new LinearLayout.LayoutParams(0, -1, 1));
     }
 
     private boolean canType() {
@@ -307,11 +384,6 @@ public final class MainActivity extends Activity implements TerminalViewClient, 
     @Override
     public void onTextChanged(TerminalSession session) {
         if (view.getCurrentSession() == session) view.onScreenUpdated();
-    }
-
-    @Override
-    public void onSessionFinished(TerminalSession session) {
-        if (active != null && active.terminal == session) view.post(this::connect);
     }
 
     @Override public void onColorsChanged(TerminalSession session) { view.invalidate(); }

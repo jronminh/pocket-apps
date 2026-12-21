@@ -2,6 +2,8 @@
     <string name="app_name">Terminal</string>
     <string name="settings">Settings</string>
     <string name="restart">Restart session</string>
+    <string name="paste">Paste</string>
+    <string name="reset_terminal">Reset terminal</string>
     <string name="save">Save</string>
     <string name="next_session">Changes apply to the next session.</string>
     <string name="startup_command">Startup command</string>
@@ -10,6 +12,8 @@
     <string name="home_variable">HOME</string>
     <string name="source_mkshrc">Source /system/etc/mkshrc</string>
     <string name="close_on_exit">Close window when the shell exits</string>
+    <string name="keep_screen_on">Keep screen on</string>
+    <string name="keep_cpu_awake">Keep CPU awake while a session runs</string>
     <string name="text_size">Terminal text size (sp)</string>
     <string name="text_size_error">Enter a value from %1$d to %2$d.</string>
     <string name="startup_fallback">Cannot execute the startup command. Starting /system/bin/sh.</string>
@@ -17,10 +21,13 @@
     <string name="esc">ESC</string>
     <string name="ctrl">CTRL</string>
     <string name="alt">ALT</string>
-    <string name="tab">TAB</string>
-    <string name="dash">-</string>
+    <string name="tab">⇆</string>
+    <string name="dash">―</string>
     <string name="slash">/</string>
-    <string name="pipe">|</string>
+    <string name="home_key">HOME</string>
+    <string name="end_key">END</string>
+    <string name="pgup">PGUP</string>
+    <string name="pgdn">PGDN</string>
     <string name="left">←</string>
     <string name="down">↓</string>
     <string name="up">↑</string>
@@ -29,4 +36,12 @@
     <string name="down_key">Down arrow</string>
     <string name="up_key">Up arrow</string>
     <string name="right_key">Right arrow</string>
+    <string name="tab_key">Tab</string>
+    <string name="dash_key">Hyphen</string>
+    <string name="slash_key">Slash</string>
+    <string name="page_up_key">Page up</string>
+    <string name="page_down_key">Page down</string>
+    <string name="session_channel">Shell session</string>
+    <string name="shell_running">Shell running</string>
+    <string name="stop">Stop</string>
 </resources>

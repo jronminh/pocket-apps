@@ -20,6 +20,8 @@ public final class SettingsActivity extends Activity {
     static final String SOURCE_MKSHRC = "source_mkshrc";
     static final String CLOSE_ON_EXIT = "close_on_exit";
     static final String TEXT_SIZE = "text_size";
+    static final String KEEP_SCREEN_ON = "keep_screen_on";
+    static final String KEEP_CPU_AWAKE = "keep_cpu_awake";
 
     static final String DEFAULT_STARTUP = "sh";
     static final String DEFAULT_TERM = "xterm-256color";
@@ -45,9 +47,10 @@ public final class SettingsActivity extends Activity {
         form.setFocusableInTouchMode(true);
         scroll.addView(form);
 
+        Switch screen = option(R.string.keep_screen_on, prefs.getBoolean(KEEP_SCREEN_ON, false));
         TextView note = new TextView(this);
         note.setText(R.string.next_session);
-        note.setPadding(0, 0, 0, padding);
+        note.setPadding(0, padding, 0, padding);
         form.addView(note);
 
         int commandInput = InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
@@ -59,6 +62,7 @@ public final class SettingsActivity extends Activity {
         home.setHint(getDir("home", MODE_PRIVATE).getAbsolutePath());
         Switch source = option(R.string.source_mkshrc, prefs.getBoolean(SOURCE_MKSHRC, true));
         Switch close = option(R.string.close_on_exit, prefs.getBoolean(CLOSE_ON_EXIT, true));
+        Switch cpu = option(R.string.keep_cpu_awake, prefs.getBoolean(KEEP_CPU_AWAKE, false));
         EditText size = field(R.string.text_size, Integer.toString(prefs.getInt(TEXT_SIZE, DEFAULT_SIZE)),
                 InputType.TYPE_CLASS_NUMBER);
 
@@ -83,6 +87,8 @@ public final class SettingsActivity extends Activity {
                     .putString(HOME, home.getText().toString().trim())
                     .putBoolean(SOURCE_MKSHRC, source.isChecked())
                     .putBoolean(CLOSE_ON_EXIT, close.isChecked())
+                    .putBoolean(KEEP_SCREEN_ON, screen.isChecked())
+                    .putBoolean(KEEP_CPU_AWAKE, cpu.isChecked())
                     .putInt(TEXT_SIZE, textSize)
                     .apply();
             finish();
