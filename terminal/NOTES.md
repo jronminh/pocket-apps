@@ -17,6 +17,29 @@ and how to check each status. Labels: [M] measured, [R] read in a source,
 | `TERM=xterm-256color` | What Termux's emulator implements [I]; the G8 has no `/system/etc/terminfo` [M], so toybox is unaffected |
 | minSdk 29, targetSdk 29, v1 signature, arm64-v8a only | Same build style as the other apps (`browser/build.sh`) |
 
+## Version 4 (owner, 2026-12-21)
+
+- Extra keys: rows 40 dp (were 48); landscape shows all keys in one row
+  (ESC ⇆ CTRL ALT / ― HOME END PGUP PGDN ← ↓ ↑ →), rebuilt on rotation.
+- Claude Code went blank after rotating [M]. Cause [M]: when the chroot is
+  entered with `su -c …graft`, Magisk starts a new session with no
+  controlling terminal (`tpgid=-1` for claude), so the kernel's SIGWINCH on a
+  resize reaches `su`, not the program. A hand-sent SIGWINCH redrew it. An
+  app-side second resize (same rows/columns, pixel size nudged) did not help
+  for the same reason and was removed. Fixed in the chroot entry script
+  instead (it takes the terminal on stdin when it has none); with that, four
+  rotations kept the conversation drawn. Until then, CTRL+L redraws.
+- Font (owner chose System + file, no bundled font): Settings → Terminal →
+  Font offers "System monospace" (DroidSansMono on the G8, which lacks `⏵`
+  U+23F5 used by Claude Code [M]) or "Choose a font file…" (system picker,
+  copied to the app's files as `font.ttf`, checked with
+  `Typeface.createFromFile`). [M] on the G8: a picked .ttf showed its name as
+  the summary and changed the glyphs at once; back to System worked. The
+  first build crashed in `onResume` (renderer not created yet); fixed.
+- Full screen switch (Terminal group, default off): hides status and
+  navigation bars, swipe shows them briefly. [M]: bars hidden; with the
+  keyboard open the key rows stay above it.
+
 ## Pass 3 decisions (owner, 2026-12-21)
 
 | Decision | Why |

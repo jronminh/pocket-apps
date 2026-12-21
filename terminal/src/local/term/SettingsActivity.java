@@ -6,7 +6,11 @@ import android.app.NotificationManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.database.Cursor;
+import android.graphics.Typeface;
+import android.net.Uri;
 import android.os.Bundle;
+import android.provider.OpenableColumns;
 import android.provider.Settings;
 import android.text.InputType;
 import android.text.TextUtils;
@@ -21,7 +25,13 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.Switch;
 import android.widget.TextView;
+import android.widget.Toast;
 
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.util.function.Predicate;
 
 public final class SettingsActivity extends Activity {
@@ -34,6 +44,27 @@ public final class SettingsActivity extends Activity {
     static final String TEXT_SIZE = "text_size";
     static final String KEEP_SCREEN_ON = "keep_screen_on";
     static final String KEEP_CPU_AWAKE = "keep_cpu_awake";
+    static final String FONT_FILE = "font_file";
+    static final String FONT_NAME = "font_name";
+    static final String FULL_SCREEN = "full_screen";
+    private static final int PICK_FONT = 1;
+
+    /** The chosen font file, copied into the app's files; absent means the system monospace. */
+    static File fontFile(Context context) {
+        return new File(context.getFilesDir(), "font.ttf");
+    }
+
+    static Typeface typeface(Context context) {
+        File file = fontFile(context);
+        if (preferences(context).getBoolean(FONT_FILE, false) && file.isFile()) {
+            try {
+                return Typeface.createFromFile(file);
+            } catch (RuntimeException ignored) {
+                // Fall back to the system font below.
+            }
+        }
+        return Typeface.MONOSPACE;
+    }
 
     static final String DEFAULT_STARTUP = "sh";
     static final String DEFAULT_TERM = "xterm-256color";
@@ -80,6 +111,8 @@ public final class SettingsActivity extends Activity {
         addGroup(R.string.terminal_group);
         addTextPreference(R.string.term_variable, TERM, DEFAULT_TERM, DEFAULT_TERM, true);
         addTextSizePreference();
+        addFontPreference();
+        addSwitchPreference(R.string.full_screen, FULL_SCREEN, false);
         addSwitchPreference(R.string.close_on_exit, CLOSE_ON_EXIT, true);
         LinearLayout notifications = addRow(R.string.notifications);
         notificationsSummary = addSummary(notifications);
@@ -200,6 +233,84 @@ public final class SettingsActivity extends Activity {
                     summary.setText(getString(R.string.text_size_value, size));
                     return true;
                 }));
+    }
+
+    private TextView fontSummary;
+
+    private void addFontPreference() {
+        LinearLayout row = addRow(R.string.font);
+        fontSummary = addSummary(row);
+        showFontSummary();
+        row.setOnClickListener(v -> {
+            boolean usingFile = prefs.getBoolean(FONT_FILE, false) && fontFile(this).isFile();
+            CharSequence[] choices = {getText(R.string.font_system), getText(R.string.font_choose)};
+            new AlertDialog.Builder(this)
+                    .setTitle(R.string.font)
+                    .setSingleChoiceItems(choices, usingFile ? 1 : 0, (dialog, which) -> {
+                        dialog.dismiss();
+                        if (which == 0) {
+                            prefs.edit().putBoolean(FONT_FILE, false).apply();
+                            showFontSummary();
+                        } else {
+                            Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT)
+                                    .addCategory(Intent.CATEGORY_OPENABLE)
+                                    .setType("*/*");
+                            startActivityForResult(pick, PICK_FONT);
+                        }
+                    })
+                    .setNegativeButton(android.R.string.cancel, null)
+                    .show();
+        });
+    }
+
+    private void showFontSummary() {
+        boolean usingFile = prefs.getBoolean(FONT_FILE, false) && fontFile(this).isFile();
+        fontSummary.setText(usingFile ? prefs.getString(FONT_NAME, getString(R.string.font_file))
+                : getString(R.string.font_system));
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != PICK_FONT || resultCode != RESULT_OK || data == null || data.getData() == null) return;
+        Uri uri = data.getData();
+        File target = fontFile(this);
+        File temp = new File(getFilesDir(), "font.tmp");
+        try (InputStream in = getContentResolver().openInputStream(uri);
+             OutputStream out = new FileOutputStream(temp)) {
+            if (in == null) throw new IOException("no data");
+            byte[] buffer = new byte[16384];
+            for (int n; (n = in.read(buffer)) > 0; ) out.write(buffer, 0, n);
+        } catch (IOException | SecurityException error) {
+            temp.delete();
+            Toast.makeText(this, R.string.font_error, Toast.LENGTH_LONG).show();
+            return;
+        }
+        try {
+            Typeface.createFromFile(temp);
+        } catch (RuntimeException notAFont) {
+            temp.delete();
+            Toast.makeText(this, R.string.font_error, Toast.LENGTH_LONG).show();
+            return;
+        }
+        if (!temp.renameTo(target)) {
+            temp.delete();
+            Toast.makeText(this, R.string.font_error, Toast.LENGTH_LONG).show();
+            return;
+        }
+        prefs.edit().putBoolean(FONT_FILE, true).putString(FONT_NAME, displayName(uri))
+                .putLong("font_stamp", System.currentTimeMillis()).apply();
+        showFontSummary();
+    }
+
+    private String displayName(Uri uri) {
+        try (Cursor cursor = getContentResolver().query(uri, new String[] {OpenableColumns.DISPLAY_NAME},
+                null, null, null)) {
+            if (cursor != null && cursor.moveToFirst() && !cursor.isNull(0)) return cursor.getString(0);
+        } catch (RuntimeException ignored) {
+            // Use the generic label.
+        }
+        return getString(R.string.font_file);
     }
 
     private void editValue(int title, String value, int inputType, Predicate<EditText> save) {

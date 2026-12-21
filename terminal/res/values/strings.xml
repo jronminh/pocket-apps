@@ -26,6 +26,12 @@
     <string name="keep_screen_on">Keep screen on</string>
     <string name="keep_cpu_awake">Keep CPU awake</string>
     <string name="text_size">Text size</string>
+    <string name="font">Font</string>
+    <string name="font_system">System monospace</string>
+    <string name="font_choose">Choose a font file…</string>
+    <string name="font_file">Font file</string>
+    <string name="font_error">Could not use this file as a font.</string>
+    <string name="full_screen">Full screen</string>
     <string name="text_size_value">%1$d sp</string>
     <string name="text_size_error">Enter a value from %1$d to %2$d.</string>
     <string name="notifications">Notifications</string>

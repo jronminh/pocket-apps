@@ -1,6 +1,7 @@
 package local.term;
 
 import android.app.Activity;
+import android.content.res.Configuration;
 import android.app.AlertDialog;
 import android.app.NotificationManager;
 import android.content.ActivityNotFoundException;
@@ -9,6 +10,7 @@ import android.content.ClipboardManager;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.FileUriExposedException;
 import android.util.TypedValue;
@@ -18,6 +20,8 @@ import android.view.Menu;
 import android.view.MenuItem;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
 import android.view.WindowManager;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.Button;
@@ -63,6 +67,9 @@ public final class MainActivity extends Activity implements TerminalViewClient, 
     private ToggleButton ctrl;
     private ToggleButton alt;
     private boolean startError;
+    private LinearLayout root;
+    private LinearLayout keyBar;
+    private boolean landscape;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -85,7 +92,10 @@ public final class MainActivity extends Activity implements TerminalViewClient, 
             return handled;
         });
         layout.addView(view, new LinearLayout.LayoutParams(-1, 0, 1));
-        layout.addView(extraKeys(), new LinearLayout.LayoutParams(-1, -2));
+        root = layout;
+        landscape = getResources().getConfiguration().orientation == Configuration.ORIENTATION_LANDSCAPE;
+        keyBar = extraKeys(landscape);
+        layout.addView(keyBar, new LinearLayout.LayoutParams(-1, -2));
         setContentView(layout);
         view.requestFocus();
         registerForContextMenu(view);
@@ -98,9 +108,60 @@ public final class MainActivity extends Activity implements TerminalViewClient, 
     }
 
     @Override
+    public void onConfigurationChanged(Configuration config) {
+        super.onConfigurationChanged(config);
+        boolean nowLandscape = config.orientation == Configuration.ORIENTATION_LANDSCAPE;
+        if (nowLandscape == landscape) return;
+        landscape = nowLandscape;
+        boolean ctrlOn = ctrl.isChecked();
+        boolean altOn = alt.isChecked();
+        int index = root.indexOfChild(keyBar);
+        root.removeView(keyBar);
+        keyBar = extraKeys(landscape);
+        root.addView(keyBar, index, new LinearLayout.LayoutParams(-1, -2));
+        ctrl.setChecked(ctrlOn);
+        alt.setChecked(altOn);
+    }
+
+    @Override
     protected void onResume() {
         super.onResume();
-        applyKeepScreenOn(SettingsActivity.preferences(this).getBoolean(SettingsActivity.KEEP_SCREEN_ON, false));
+        SharedPreferences prefs = SettingsActivity.preferences(this);
+        applyKeepScreenOn(prefs.getBoolean(SettingsActivity.KEEP_SCREEN_ON, false));
+        applyFullScreen(prefs.getBoolean(SettingsActivity.FULL_SCREEN, false));
+        applyFont();
+    }
+
+    private String appliedFont;
+
+    /** Sets the chosen font once the renderer exists; recreates it only when the choice changed. */
+    private void applyFont() {
+        if (view.mRenderer == null) return;
+        SharedPreferences prefs = SettingsActivity.preferences(this);
+        String font = prefs.getBoolean(SettingsActivity.FONT_FILE, false)
+                ? "file:" + prefs.getLong("font_stamp", 0) : "system";
+        if (font.equals(appliedFont)) return;
+        appliedFont = font;
+        view.setTypeface(SettingsActivity.typeface(this));
+    }
+
+    /** Hides the status and navigation bars; a swipe from the edge shows them for a moment. */
+    private void applyFullScreen(boolean on) {
+        if (Build.VERSION.SDK_INT >= 30) {
+            WindowInsetsController bars = getWindow().getInsetsController();
+            if (bars == null) return;
+            int types = WindowInsets.Type.statusBars() | WindowInsets.Type.navigationBars();
+            if (on) {
+                bars.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                bars.hide(types);
+            } else {
+                bars.show(types);
+            }
+        } else {
+            getWindow().getDecorView().setSystemUiVisibility(on
+                    ? View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                    | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY : 0);
+        }
     }
 
     private void applyKeepScreenOn(boolean keepOn) {
@@ -132,6 +193,7 @@ public final class MainActivity extends Activity implements TerminalViewClient, 
             if (starting) active = new ShellSession(this, fallback);
             active.client = this;
             view.setTextSize(textPixels(active.sizeSp));
+            applyFont();
             view.attachSession(active.terminal);
             if (starting) startForegroundService(new Intent(this, SessionService.class));
         } catch (IOException | RuntimeException | LinkageError error) {
@@ -375,14 +437,34 @@ public final class MainActivity extends Activity implements TerminalViewClient, 
         }
     }
 
-    private LinearLayout extraKeys() {
+    /** Portrait: Termux's two rows. Landscape: all keys in one row. */
+    private LinearLayout extraKeys(boolean oneRow) {
         LinearLayout keys = new LinearLayout(this);
         keys.setOrientation(LinearLayout.VERTICAL);
         keys.setBackgroundColor(getColor(R.color.key_row));
+        if (oneRow) {
+            LinearLayout row = new LinearLayout(this);
+            keys.addView(row, new LinearLayout.LayoutParams(-1, dp(40)));
+            addSpecialKey(row, R.string.esc, R.string.esc, KeyEvent.KEYCODE_ESCAPE);
+            addSpecialKey(row, R.string.tab, R.string.tab_key, KeyEvent.KEYCODE_TAB);
+            ctrl = modifier(row, R.string.ctrl);
+            alt = modifier(row, R.string.alt);
+            addCharacterKey(row, R.string.slash, R.string.slash_key, '/');
+            addCharacterKey(row, R.string.dash, R.string.dash_key, '-');
+            addSpecialKey(row, R.string.home_key, R.string.home_key, KeyEvent.KEYCODE_MOVE_HOME);
+            addSpecialKey(row, R.string.end_key, R.string.end_key, KeyEvent.KEYCODE_MOVE_END);
+            addSpecialKey(row, R.string.pgup, R.string.page_up_key, KeyEvent.KEYCODE_PAGE_UP);
+            addSpecialKey(row, R.string.pgdn, R.string.page_down_key, KeyEvent.KEYCODE_PAGE_DOWN);
+            addSpecialKey(row, R.string.left, R.string.left_key, KeyEvent.KEYCODE_DPAD_LEFT);
+            addSpecialKey(row, R.string.down, R.string.down_key, KeyEvent.KEYCODE_DPAD_DOWN);
+            addSpecialKey(row, R.string.up, R.string.up_key, KeyEvent.KEYCODE_DPAD_UP);
+            addSpecialKey(row, R.string.right, R.string.right_key, KeyEvent.KEYCODE_DPAD_RIGHT);
+            return keys;
+        }
         LinearLayout top = new LinearLayout(this);
         LinearLayout bottom = new LinearLayout(this);
-        keys.addView(top, new LinearLayout.LayoutParams(-1, dp(48)));
-        keys.addView(bottom, new LinearLayout.LayoutParams(-1, dp(48)));
+        keys.addView(top, new LinearLayout.LayoutParams(-1, dp(40)));
+        keys.addView(bottom, new LinearLayout.LayoutParams(-1, dp(40)));
 
         addSpecialKey(top, R.string.esc, R.string.esc, KeyEvent.KEYCODE_ESCAPE);
         addCharacterKey(top, R.string.slash, R.string.slash_key, '/');
