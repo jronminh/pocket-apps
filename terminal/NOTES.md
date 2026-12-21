@@ -17,6 +17,28 @@ and how to check each status. Labels: [M] measured, [R] read in a source,
 | `TERM=xterm-256color` | What Termux's emulator implements [I]; the G8 has no `/system/etc/terminfo` [M], so toybox is unaffected |
 | minSdk 29, targetSdk 29, v1 signature, arm64-v8a only | Same build style as the other apps (`browser/build.sh`) |
 
+## Pass 3 decisions (owner, 2026-12-21)
+
+| Decision | Why |
+| --- | --- |
+| Overflow menu: Keep screen on ☑, Keep CPU awake ☑, Kill process (pid), Restart session, Settings | Owner. Both checkboxes take effect at once and are removed from Settings |
+| Context menu (More…): Select URL, Share transcript, Paste | Owner asked for URL and transcript; later removed Reset and Restart from it as overlapping the overflow |
+| Overflow gains Reset terminal (between Kill process and Restart session) | Owner, after seeing that Reset was only in the context menu. Kill process stays (owner did not take up removing it) |
+| Settings in Termux/TermOne Plus preference style: group headers, title + summary rows, edits save at once, no Save button, ← in the title bar | Owner. Groups: Shell (startup, initial command, mkshrc, HOME) and Terminal (TERM, text size, close on exit, Notifications) |
+| Notification permission: own one-time dialog when a session starts with notifications off, opening the app's system notification page; plus a Notifications row in Settings | Owner wants the app to ask. The system permission dialog needs targetSdk 33; staying at 29 like the other apps (Claude's choice) |
+| versionCode 3 | AGENTS.md |
+
+## Pass 3 done check (LG G8)
+
+| # | Check | Status |
+| --- | --- | --- |
+| 1 | Overflow shows the five items; Keep screen on and Keep CPU awake toggle at once (`dumpsys window` / `dumpsys power`) without a restart, and stay checked after reopening the app | pass [M] 2026-12-21: off/on/off each changed the wake lock count (1→0→1) and `KEEP_SCREEN_ON` (1→0→1) at once; checks kept the saved state across launches. Both left off |
+| 2 | Kill process ends the shell (normal exit path); its pid matches `ps` | pass [M]: title "Kill process (11969)" matched `ps`; Kill closed the window, no service left |
+| 3 | Context menu: Select URL lists URLs printed by `echo`, tapping one opens a browser; Share transcript opens the share sheet with the text | pass [M]: `echo https://example.com/a, www.debian.org.` listed `www.debian.org` then `https://example.com/a` (trailing punctuation dropped); tap opened Jelly; Share opened the system chooser. Long-press copy not tested |
+| 4 | Settings: two groups, summaries show values, an edit survives leaving and reopening Settings, no Save button, both themes | pass [M] in dark theme: Shell/Terminal groups, summaries, ← up; Initial command `echo hi` saved by OK, shown after reopening, ran after Restart session, then cleared. Enter in the dialog does not confirm (OK does). Light theme not checked |
+| 5 | With notifications off, starting a session shows the app's dialog once; its button opens the system notification page. With them on, the notification shows and Stop ends the shell | first half pass [M]: dialog shown once, "Open settings" opened `AppNotificationSettingsActivity`, not shown again on relaunch; Settings row reads "Off — tap to allow". Second half pass [M] after the owner allowed notifications: "Terminal / Shell running" in the silent section; Stop ended the shell, service and notification |
+| 6 | Earlier checks still pass: prompt, resize, exit and relaunch | prompt and exit/relaunch pass [M]; resize not repeated |
+
 ## Pass 2 decisions (owner, 2026-12-21)
 
 Owner asked for Termux's two-row keys, keep-screen-on, a wake lock and a

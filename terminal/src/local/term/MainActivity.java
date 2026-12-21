@@ -2,10 +2,15 @@ package local.term;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.app.NotificationManager;
+import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Intent;
+import android.content.SharedPreferences;
+import android.net.Uri;
 import android.os.Bundle;
+import android.os.FileUriExposedException;
 import android.util.TypedValue;
 import android.view.ContextMenu;
 import android.view.KeyEvent;
@@ -17,22 +22,41 @@ import android.view.WindowManager;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.Button;
 import android.widget.LinearLayout;
+import android.widget.Toast;
 import android.widget.ToggleButton;
 
 import com.termux.terminal.KeyHandler;
 import com.termux.terminal.TerminalColors;
+import com.termux.terminal.TerminalEmulator;
 import com.termux.terminal.TerminalSession;
 import com.termux.terminal.TextStyle;
 import com.termux.view.TerminalView;
 import com.termux.view.TerminalViewClient;
 
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashSet;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 public final class MainActivity extends Activity implements TerminalViewClient, SessionClient {
     private static final int SETTINGS = 1;
     private static final int RESTART = 2;
     private static final int PASTE = 3;
     private static final int RESET = 4;
+    private static final int KEEP_SCREEN_ON = 5;
+    private static final int KEEP_CPU_AWAKE = 6;
+    private static final int KILL_PROCESS = 7;
+    private static final int SELECT_URL = 8;
+    private static final int SHARE_TRANSCRIPT = 9;
+    private static final int MAX_SHARED_LENGTH = 100_000;
+    private static final String NOTIFICATIONS_ASKED = "notifications_asked";
+    private static final String URL_TAIL = "[^\\s<>\"'`(){}]";
+    private static final Pattern URL_PATTERN = Pattern.compile(
+            "\\b(?:(?:https?|ftp|file)://" + URL_TAIL + "+"
+                    + "|www\\.[a-z0-9-]+(?:\\.[a-z0-9-]+)*(?::[0-9]+)?(?:[/?#]" + URL_TAIL + "*)?)",
+            Pattern.CASE_INSENSITIVE);
 
     private static ShellSession active;
     private TerminalView view;
@@ -76,8 +100,12 @@ public final class MainActivity extends Activity implements TerminalViewClient, 
     @Override
     protected void onResume() {
         super.onResume();
+        applyKeepScreenOn(SettingsActivity.preferences(this).getBoolean(SettingsActivity.KEEP_SCREEN_ON, false));
+    }
+
+    private void applyKeepScreenOn(boolean keepOn) {
         int flag = WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON;
-        if (SettingsActivity.preferences(this).getBoolean(SettingsActivity.KEEP_SCREEN_ON, false)) {
+        if (keepOn) {
             getWindow().addFlags(flag);
         } else {
             getWindow().clearFlags(flag);
@@ -99,8 +127,8 @@ public final class MainActivity extends Activity implements TerminalViewClient, 
         view.stopTextSelectionMode();
         view.attachSession(null);
         clearModifiers();
+        boolean starting = active == null;
         try {
-            boolean starting = active == null;
             if (starting) active = new ShellSession(this, fallback);
             active.client = this;
             view.setTextSize(textPixels(active.sizeSp));
@@ -115,11 +143,33 @@ public final class MainActivity extends Activity implements TerminalViewClient, 
             }
             startError = true;
             view.attachSession(null);
+            invalidateOptionsMenu();
             new AlertDialog.Builder(this)
                     .setMessage(R.string.startup_error)
                     .setPositiveButton(android.R.string.ok, null)
                     .show();
+            return;
         }
+        invalidateOptionsMenu();
+        if (starting && runningSession() != null) maybeAskForNotifications();
+    }
+
+    private void maybeAskForNotifications() {
+        SharedPreferences prefs = SettingsActivity.preferences(this);
+        if (prefs.getBoolean(NOTIFICATIONS_ASKED, false)
+                || getSystemService(NotificationManager.class).areNotificationsEnabled()) return;
+
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.allow_notifications)
+                .setMessage(R.string.allow_notifications_message)
+                .setPositiveButton(R.string.open_settings, (dialog, which) -> {
+                    prefs.edit().putBoolean(NOTIFICATIONS_ASKED, true).apply();
+                    startActivity(SettingsActivity.notificationSettingsIntent(this));
+                })
+                .setNegativeButton(R.string.not_now,
+                        (dialog, which) -> prefs.edit().putBoolean(NOTIFICATIONS_ASKED, true).apply())
+                .setCancelable(false)
+                .show();
     }
 
     static ShellSession runningSession() {
@@ -129,6 +179,7 @@ public final class MainActivity extends Activity implements TerminalViewClient, 
     static void onShellFinished(ShellSession session) {
         if (active != session) return;
         MainActivity activity = session.client;
+        if (activity != null) activity.invalidateOptionsMenu();
         if (session.closeOnExit && !session.restartRequested && !session.failedToExec()) {
             // Forget the finished session even if no Activity is attached.
             session.client = null;
@@ -156,22 +207,63 @@ public final class MainActivity extends Activity implements TerminalViewClient, 
 
     @Override
     public boolean onCreateOptionsMenu(Menu menu) {
-        menu.add(Menu.NONE, SETTINGS, Menu.NONE, R.string.settings);
+        menu.add(Menu.NONE, KEEP_SCREEN_ON, Menu.NONE, R.string.keep_screen_on).setCheckable(true);
+        menu.add(Menu.NONE, KEEP_CPU_AWAKE, Menu.NONE, R.string.keep_cpu_awake).setCheckable(true);
+        menu.add(Menu.NONE, KILL_PROCESS, Menu.NONE, R.string.kill_process);
+        menu.add(Menu.NONE, RESET, Menu.NONE, R.string.reset_terminal);
         menu.add(Menu.NONE, RESTART, Menu.NONE, R.string.restart);
+        menu.add(Menu.NONE, SETTINGS, Menu.NONE, R.string.settings);
         return true;
     }
 
     @Override
+    public boolean onPrepareOptionsMenu(Menu menu) {
+        SharedPreferences prefs = SettingsActivity.preferences(this);
+        menu.findItem(KEEP_SCREEN_ON).setChecked(prefs.getBoolean(SettingsActivity.KEEP_SCREEN_ON, false));
+        menu.findItem(KEEP_CPU_AWAKE).setChecked(prefs.getBoolean(SettingsActivity.KEEP_CPU_AWAKE, false));
+        ShellSession running = runningSession();
+        menu.findItem(KILL_PROCESS).setEnabled(running != null)
+                .setTitle(running == null ? getText(R.string.kill_process)
+                        : getString(R.string.kill_process_pid, running.terminal.getPid()));
+        return super.onPrepareOptionsMenu(menu);
+    }
+
+    @Override
     public boolean onOptionsItemSelected(MenuItem item) {
-        if (item.getItemId() == SETTINGS) {
-            startActivity(new Intent(this, SettingsActivity.class));
-            return true;
+        switch (item.getItemId()) {
+            case KEEP_SCREEN_ON:
+                boolean keepScreenOn = togglePreference(SettingsActivity.KEEP_SCREEN_ON);
+                applyKeepScreenOn(keepScreenOn);
+                item.setChecked(keepScreenOn);
+                return true;
+            case KEEP_CPU_AWAKE:
+                item.setChecked(togglePreference(SettingsActivity.KEEP_CPU_AWAKE));
+                SessionService.onKeepCpuAwakeChanged();
+                return true;
+            case KILL_PROCESS:
+                ShellSession running = runningSession();
+                if (running != null) running.terminal.finishIfRunning();
+                return true;
+            case RESET:
+                TerminalSession current = view.getCurrentSession();
+                if (current != null) current.reset();
+                return true;
+            case RESTART:
+                restartSession();
+                return true;
+            case SETTINGS:
+                startActivity(new Intent(this, SettingsActivity.class));
+                return true;
+            default:
+                return super.onOptionsItemSelected(item);
         }
-        if (item.getItemId() == RESTART) {
-            restartSession();
-            return true;
-        }
-        return super.onOptionsItemSelected(item);
+    }
+
+    private boolean togglePreference(String key) {
+        SharedPreferences prefs = SettingsActivity.preferences(this);
+        boolean enabled = !prefs.getBoolean(key, false);
+        prefs.edit().putBoolean(key, enabled).apply();
+        return enabled;
     }
 
     // "More…" in the vendored selection bar calls view.showContextMenu().
@@ -179,25 +271,88 @@ public final class MainActivity extends Activity implements TerminalViewClient, 
     public void onCreateContextMenu(ContextMenu menu, View v, ContextMenu.ContextMenuInfo info) {
         super.onCreateContextMenu(menu, v, info);
         ClipboardManager clipboard = getSystemService(ClipboardManager.class);
+        menu.add(Menu.NONE, SELECT_URL, Menu.NONE, R.string.select_url);
+        menu.add(Menu.NONE, SHARE_TRANSCRIPT, Menu.NONE, R.string.share_transcript);
         menu.add(Menu.NONE, PASTE, Menu.NONE, R.string.paste)
                 .setEnabled(clipboard != null && clipboard.hasPrimaryClip());
-        menu.add(Menu.NONE, RESET, Menu.NONE, R.string.reset_terminal);
-        menu.add(Menu.NONE, RESTART, Menu.NONE, R.string.restart);
-        menu.add(Menu.NONE, SETTINGS, Menu.NONE, R.string.settings);
     }
 
     @Override
     public boolean onContextItemSelected(MenuItem item) {
         TerminalSession session = view.getCurrentSession();
-        if (item.getItemId() == PASTE) {
-            if (session != null && session.isRunning()) session.onPasteTextFromClipboard();
-            return true;
+        switch (item.getItemId()) {
+            case SELECT_URL:
+                selectUrl(transcript(session));
+                return true;
+            case SHARE_TRANSCRIPT:
+                shareTranscript(transcript(session));
+                return true;
+            case PASTE:
+                if (session != null && session.isRunning()) session.onPasteTextFromClipboard();
+                return true;
+            default:
+                return super.onContextItemSelected(item);
         }
-        if (item.getItemId() == RESET) {
-            if (session != null) session.reset();
-            return true;
+    }
+
+    private String transcript(TerminalSession session) {
+        TerminalEmulator emulator = session == null ? null : session.getEmulator();
+        return emulator == null ? "" : emulator.getScreen().getTranscriptText();
+    }
+
+    private void selectUrl(String text) {
+        LinkedHashSet<String> matches = new LinkedHashSet<>();
+        Matcher matcher = URL_PATTERN.matcher(text);
+        while (matcher.find()) {
+            String url = matcher.group();
+            int end = url.length();
+            while (".,;:!?".indexOf(url.charAt(end - 1)) >= 0) end--;
+            url = url.substring(0, end);
+            if (url.endsWith("://")) continue;
+            matches.remove(url);
+            matches.add(url);
         }
-        return onOptionsItemSelected(item) || super.onContextItemSelected(item);
+        if (matches.isEmpty()) {
+            Toast.makeText(this, R.string.no_url, Toast.LENGTH_SHORT).show();
+            return;
+        }
+
+        ArrayList<String> newestFirst = new ArrayList<>(matches);
+        Collections.reverse(newestFirst);
+        String[] urls = newestFirst.toArray(new String[0]);
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle(R.string.select_url)
+                .setItems(urls, (list, which) -> openUrl(urls[which]))
+                .setNegativeButton(android.R.string.cancel, null)
+                .create();
+        dialog.getListView().setOnItemLongClickListener((parent, row, position, id) -> {
+            onCopyTextToClipboard(view.getCurrentSession(), urls[position]);
+            Toast.makeText(this, R.string.url_copied, Toast.LENGTH_SHORT).show();
+            return true;
+        });
+        dialog.show();
+    }
+
+    private void openUrl(String url) {
+        Uri uri = Uri.parse(url.regionMatches(true, 0, "www.", 0, 4) ? "https://" + url : url).normalizeScheme();
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, uri));
+        } catch (ActivityNotFoundException | FileUriExposedException error) {
+            Toast.makeText(this, R.string.no_url_handler, Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void shareTranscript(String text) {
+        text = text.trim();
+        int start = text.length() - MAX_SHARED_LENGTH;
+        if (start > 0) {
+            if (Character.isSurrogatePair(text.charAt(start - 1), text.charAt(start))) start++;
+            text = text.substring(start);
+        }
+        Intent send = new Intent(Intent.ACTION_SEND)
+                .setType("text/plain")
+                .putExtra(Intent.EXTRA_TEXT, text);
+        startActivity(Intent.createChooser(send, getText(R.string.share_transcript)));
     }
 
     @Override

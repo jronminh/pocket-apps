@@ -51,15 +51,27 @@ public final class SessionService extends Service {
         if (session != running) {
             releaseWakeLock();
             session = running;
-            if (session != null && SettingsActivity.preferences(this)
-                    .getBoolean(SettingsActivity.KEEP_CPU_AWAKE, false)) {
-                PowerManager power = getSystemService(PowerManager.class);
-                wakeLock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "local.term:session");
-                wakeLock.acquire();
-            }
         }
+        updateWakeLock();
         if (session == null) stopSessionService();
         return START_NOT_STICKY;
+    }
+
+    // Called on the main thread after the preference changes.
+    static void onKeepCpuAwakeChanged() {
+        if (instance != null) instance.updateWakeLock();
+    }
+
+    private void updateWakeLock() {
+        boolean keepAwake = session != null && SettingsActivity.preferences(this)
+                .getBoolean(SettingsActivity.KEEP_CPU_AWAKE, false);
+        if (!keepAwake) {
+            releaseWakeLock();
+        } else if (wakeLock == null) {
+            PowerManager power = getSystemService(PowerManager.class);
+            wakeLock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "local.term:session");
+            wakeLock.acquire();
+        }
     }
 
     private Notification notification(ShellSession running) {
