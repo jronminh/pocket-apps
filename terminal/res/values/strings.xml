@@ -1,0 +1,32 @@
+<resources>
+    <string name="app_name">Terminal</string>
+    <string name="settings">Settings</string>
+    <string name="restart">Restart session</string>
+    <string name="save">Save</string>
+    <string name="next_session">Changes apply to the next session.</string>
+    <string name="startup_command">Startup command</string>
+    <string name="initial_command">Initial command</string>
+    <string name="term_variable">TERM</string>
+    <string name="home_variable">HOME</string>
+    <string name="source_mkshrc">Source /system/etc/mkshrc</string>
+    <string name="close_on_exit">Close window when the shell exits</string>
+    <string name="text_size">Terminal text size (sp)</string>
+    <string name="text_size_error">Enter a value from %1$d to %2$d.</string>
+    <string name="startup_fallback">Cannot execute the startup command. Starting /system/bin/sh.</string>
+    <string name="startup_error">Could not start the terminal session.</string>
+    <string name="esc">ESC</string>
+    <string name="ctrl">CTRL</string>
+    <string name="alt">ALT</string>
+    <string name="tab">TAB</string>
+    <string name="dash">-</string>
+    <string name="slash">/</string>
+    <string name="pipe">|</string>
+    <string name="left">←</string>
+    <string name="down">↓</string>
+    <string name="up">↑</string>
+    <string name="right">→</string>
+    <string name="left_key">Left arrow</string>
+    <string name="down_key">Down arrow</string>
+    <string name="up_key">Up arrow</string>
+    <string name="right_key">Right arrow</string>
+</resources>

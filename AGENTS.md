@@ -1,7 +1,14 @@
 # Working on Hotspot Apps
 
-- Keep the three apps independently buildable. Use plain Java, Android APIs
+- Keep the four apps independently buildable. Use plain Java, Android APIs
   and platform widgets. Keep English strings in resources and check both themes.
+- Terminal (terminal/, `local.term`) is the exception: it vendors Termux's
+  terminal-emulator and terminal-view (Apache 2.0) under terminal/vendor/ and
+  builds one JNI library with the Android NDK. Keep the vendored files and
+  their license notices unchanged; put local code outside vendor/. It only
+  opens a pty and starts the configured shell, `sh` by default; never make it
+  switch to `su` on its own. See terminal/NOTES.md for its decisions and state.
+  The root build.sh, tools/check.py and README.md do not cover it yet.
 - Keep the package names, key aliases and version codes compatible with
   installed builds. Increment the version of an app when releasing an update.
   Hotspot lives in hotspot/ and signs with shortcuts.keystore.

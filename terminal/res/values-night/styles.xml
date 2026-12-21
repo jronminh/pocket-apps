@@ -1,0 +1,8 @@
+<resources>
+    <color name="terminal_background">#000000</color>
+    <color name="terminal_foreground">#FFFFFF</color>
+    <color name="key_row">#202C34</color>
+    <color name="key_text">#E1EDF4</color>
+    <color name="key_selected">#335972</color>
+    <color name="key_ripple">#33E1EDF4</color>
+</resources>
