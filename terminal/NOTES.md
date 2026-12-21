@@ -17,6 +17,28 @@ and how to check each status. Labels: [M] measured, [R] read in a source,
 | `TERM=xterm-256color` | What Termux's emulator implements [I]; the G8 has no `/system/etc/terminfo` [M], so toybox is unaffected |
 | minSdk 29, targetSdk 29, v1 signature, arm64-v8a only | Same build style as the other apps (`browser/build.sh`) |
 
+## Version 5 (owner, 2026-12-21)
+
+- Startup fallback after the command has started: a nonzero exit before any
+  user input (for example `su -c` with a missing program) starts
+  `/system/bin/sh`, prints the failed command's output and
+  `Startup command failed with exit status N. Starting /system/bin/sh.` in
+  the terminal, and keeps the window open. No new dialog or screen. Direct
+  exec failures are covered by the same rule; missing or non-executable
+  commands keep the earlier pre-spawn fallback. Exits after user input still
+  follow Close window when the shell exits; signals (Kill, Stop) are unchanged.
+- Input is recorded from key events, code points, extra-key buttons and paste,
+  so a normal `false; exit` does not trigger the fallback.
+
+## Version 5 done check (LG G8, 2026-12-21)
+
+| # | Check | Status |
+| --- | --- | --- |
+| 1 | Startup `/product/bin/su -c /data/local/chroot/debian/missing-command`: window stays open, shows the shell error, `Startup command failed with exit status 127. Starting /system/bin/sh.` and a `~ $` prompt; child pid is `sh` | pass [M] |
+| 2 | Startup `/system/bin/no-such-binary`: pre-spawn fallback message and `~ $` prompt | pass [M] |
+| 3 | Startup `sh`: type `false`, Enter, `exit`, Enter → app closes to the launcher with no fallback | pass [M] |
+| 4 | Real startup `/product/bin/su -c /data/local/chroot/debian/graft`: Debian root `#` prompt appears; user preferences restored afterwards | pass [M] |
+
 ## Version 4 (owner, 2026-12-21)
 
 - Extra keys: rows 40 dp (were 48); landscape shows all keys in one row
@@ -120,3 +142,6 @@ install with `adb -s "$DEVICE" install -r out/terminal.apk`, then do 1–5 by ha
   run the same in Termux or shrink the text size and compare.
 - No service: Android may kill the process in the background, which ends the
   shell and any chroot session (accepted for pass 1).
+- Seen once on the v5 check: right after force-stop and launch, the window
+  stayed blank and the forked pty child was stuck in futex before exec; a
+  force-stop and relaunch worked. Not investigated.

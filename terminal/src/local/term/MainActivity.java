@@ -175,10 +175,10 @@ public final class MainActivity extends Activity implements TerminalViewClient, 
 
     private void connect() {
         if (isFinishing() || isDestroyed() || view.getWidth() == 0 || view.getHeight() == 0) return;
-        boolean fallback = false;
+        String fallbackMessage = null;
         if (active != null && !active.terminal.isRunning()) {
-            fallback = !active.restartRequested && active.failedToExec();
-            if (active.restartRequested || fallback) {
+            if (active.startupFailed()) fallbackMessage = startupFailure(active);
+            if (active.restartRequested || fallbackMessage != null) {
                 active.client = null;
                 active = null;
             }
@@ -190,7 +190,7 @@ public final class MainActivity extends Activity implements TerminalViewClient, 
         clearModifiers();
         boolean starting = active == null;
         try {
-            if (starting) active = new ShellSession(this, fallback);
+            if (starting) active = new ShellSession(this, fallbackMessage);
             active.client = this;
             view.setTextSize(textPixels(active.sizeSp));
             applyFont();
@@ -214,6 +214,13 @@ public final class MainActivity extends Activity implements TerminalViewClient, 
         }
         invalidateOptionsMenu();
         if (starting && runningSession() != null) maybeAskForNotifications();
+    }
+
+    private String startupFailure(ShellSession session) {
+        String report = getString(R.string.startup_exit_fallback, session.terminal.getExitStatus());
+        String output = session.failureOutput();
+        if (output.isEmpty()) return report;
+        return output.replace("\n", "\r\n") + "\r\n" + report;
     }
 
     private void maybeAskForNotifications() {
@@ -242,7 +249,7 @@ public final class MainActivity extends Activity implements TerminalViewClient, 
         if (active != session) return;
         MainActivity activity = session.client;
         if (activity != null) activity.invalidateOptionsMenu();
-        if (session.closeOnExit && !session.restartRequested && !session.failedToExec()) {
+        if (session.closeOnExit && !session.restartRequested && !session.startupFailed()) {
             // Forget the finished session even if no Activity is attached.
             session.client = null;
             active = null;
@@ -497,6 +504,7 @@ public final class MainActivity extends Activity implements TerminalViewClient, 
         Button button = new Button(this);
         button.setOnClickListener(v -> {
             if (!canType()) return;
+            active.inputReceived();
             int modifiers = 0;
             if (readControlKey()) modifiers |= KeyHandler.KEYMOD_CTRL;
             if (readAltKey()) modifiers |= KeyHandler.KEYMOD_ALT;
@@ -553,7 +561,10 @@ public final class MainActivity extends Activity implements TerminalViewClient, 
     public boolean onCodePoint(int codePoint, boolean ctrlDown, TerminalSession session) {
         // TerminalView has already read both modifiers for this code point.
         clearModifiers();
-        if (session.isRunning()) return false;
+        if (session.isRunning()) {
+            noteInput(session);
+            return false;
+        }
         // Some IMEs send Enter as text. TerminalView decodes CR/LF as Ctrl+M.
         if (codePoint == '\r' || codePoint == '\n' || (ctrlDown && (codePoint == 'm' || codePoint == 'M'))) {
             restartSession();
@@ -567,7 +578,12 @@ public final class MainActivity extends Activity implements TerminalViewClient, 
             if (event.getRepeatCount() == 0) restartSession();
             return true;
         }
+        if (session.isRunning() && !event.isSystem() && !KeyEvent.isModifierKey(keyCode)) noteInput(session);
         return false;
+    }
+
+    private void noteInput(TerminalSession session) {
+        if (active != null && active.terminal == session) active.inputReceived();
     }
 
     @Override public boolean onKeyUp(int keyCode, KeyEvent event) { return false; }
@@ -645,7 +661,10 @@ public final class MainActivity extends Activity implements TerminalViewClient, 
         ClipData clip = getSystemService(ClipboardManager.class).getPrimaryClip();
         if (clip != null && clip.getItemCount() > 0) {
             CharSequence text = clip.getItemAt(0).coerceToText(this);
-            if (text != null) session.getEmulator().paste(text.toString());
+            if (text != null) {
+                if (session.isRunning()) noteInput(session);
+                session.getEmulator().paste(text.toString());
+            }
         }
     }
 }

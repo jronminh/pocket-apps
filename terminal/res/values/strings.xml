@@ -41,6 +41,7 @@
     <string name="open_settings">Open settings</string>
     <string name="not_now">Not now</string>
     <string name="startup_fallback">Cannot execute the startup command. Starting /system/bin/sh.</string>
+    <string name="startup_exit_fallback">Startup command failed with exit status %1$d. Starting /system/bin/sh.</string>
     <string name="startup_error">Could not start the terminal session.</string>
     <string name="esc">ESC</string>
     <string name="ctrl">CTRL</string>

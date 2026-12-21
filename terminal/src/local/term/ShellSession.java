@@ -31,12 +31,13 @@ final class ShellSession implements SessionClient {
     boolean restartRequested;
     MainActivity client;
 
-    private final String executable;
     private final String fallbackMessage;
     private final String initialCommand;
+    private final boolean fallbackShell;
     private boolean initialized;
+    private boolean inputReceived;
 
-    ShellSession(Context context, boolean forceFallback) throws IOException {
+    ShellSession(Context context, String forcedFallback) throws IOException {
         SharedPreferences prefs = SettingsActivity.preferences(context);
         File privateHome = context.getDir("home", Context.MODE_PRIVATE);
         String home = prefs.getString(SettingsActivity.HOME, "");
@@ -46,16 +47,16 @@ final class ShellSession implements SessionClient {
 
         List<String> args = splitCommand(prefs.getString(SettingsActivity.STARTUP, SettingsActivity.DEFAULT_STARTUP));
         File command = args.isEmpty() ? null : resolveCommand(args.get(0), cwd);
-        boolean fallback = forceFallback || command == null || !command.isFile() || !command.canExecute();
-        if (fallback) {
+        fallbackShell = forcedFallback != null || command == null || !command.isFile() || !command.canExecute();
+        if (fallbackShell) {
             command = new File(DEFAULT_SHELL);
             args.clear();
             args.add(DEFAULT_SHELL);
+            if (forcedFallback == null) forcedFallback = context.getString(R.string.startup_fallback);
         } else {
             args.set(0, command.getPath());
         }
-        executable = command.getPath();
-        fallbackMessage = fallback ? context.getString(R.string.startup_fallback) : null;
+        fallbackMessage = forcedFallback;
         initialCommand = prefs.getString(SettingsActivity.INITIAL, "");
         closeOnExit = prefs.getBoolean(SettingsActivity.CLOSE_ON_EXIT, true);
         sizeSp = prefs.getInt(SettingsActivity.TEXT_SIZE, SettingsActivity.DEFAULT_SIZE);
@@ -72,7 +73,7 @@ final class ShellSession implements SessionClient {
         for (Map.Entry<String, String> entry : environment.entrySet()) {
             env[index++] = entry.getKey() + "=" + entry.getValue();
         }
-        terminal = new TerminalSession(executable, cwd.getAbsolutePath(), args.toArray(new String[0]), env, null, this);
+        terminal = new TerminalSession(command.getPath(), cwd.getAbsolutePath(), args.toArray(new String[0]), env, null, this);
     }
 
     private static File resolveCommand(String word, File cwd) {
@@ -156,10 +157,26 @@ final class ShellSession implements SessionClient {
         }
     }
 
-    boolean failedToExec() {
-        // The vendored JNI reports a child-side execvp failure through the pty.
-        return !DEFAULT_SHELL.equals(executable) && terminal.getExitStatus() == 1
-                && terminal.getEmulator().getScreen().getTranscriptText().startsWith("exec(\"" + executable + "\"):");
+    void inputReceived() {
+        inputReceived = true;
+    }
+
+    /** True when the configured command ended with an error before the user interacted. */
+    boolean startupFailed() {
+        return !fallbackShell && !restartRequested && !inputReceived && terminal.getExitStatus() > 0;
+    }
+
+    /** Output of the failed startup command, without the vendored exit marker. */
+    String failureOutput() {
+        if (terminal.getEmulator() == null) return "";
+        String text = terminal.getEmulator().getScreen().getTranscriptText().trim();
+        int marker = text.lastIndexOf("[Process completed");
+        if (marker >= 0) {
+            int lineStart = text.lastIndexOf('\n', marker);
+            text = (lineStart < 0 ? "" : text.substring(0, lineStart)).trim();
+        }
+        if (text.length() > 2000) text = text.substring(text.length() - 2000);
+        return text;
     }
 
     @Override public void onTextChanged(TerminalSession session) {
