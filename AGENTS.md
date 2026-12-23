@@ -17,6 +17,9 @@
   No pairing, settings or second screen. Notifications only open the log. Sending starts from Share or
   selected text. Its look follows Browser and Terminal. Run lanshare/test.sh after changing its network code.
 - poc/ holds experiments. Keep them out of build.sh, tools/check.py and releases.
+- Every app targets API 35 and is signed by tools/sign.sh. Play Protect warns about apps more
+  than two versions behind the phone. Keep each minSdk. API 36 ends the opt-out from drawing
+  behind the system bars, and API 37 needs a permission for the local network.
 - Keep the package names, key aliases and version codes compatible with
   installed builds. Increment the version of an app when releasing an update.
   Hotspot lives in hotspot/ and signs with shortcuts.keystore.

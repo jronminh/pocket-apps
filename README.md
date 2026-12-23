@@ -17,8 +17,8 @@ one job, without Gradle, Google Play services or root.
 1. Download an APK from the [latest release](https://github.com/jronminh/pocket-apps/releases/latest).
 2. Open it on the phone and allow installs from that source when Android asks.
 
-Play Protect may warn that an app was built for an older version of Android.
-The apps target Android 10. `SHA256SUMS` in each release lists the file checksums.
+Play Protect may say that it does not know an app. The apps target Android 15
+and run on the versions listed above. `SHA256SUMS` in each release lists the file checksums.
 
 Install newer releases over the old ones to keep settings.
 

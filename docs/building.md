@@ -6,8 +6,7 @@ Run every command from the repository root.
 
 Use Bash, Python 3, a JDK and Android SDK tools. The tested setup used JDK 21,
 Build Tools 35.0.1, Platform 35 and NDK r27c. Set `TOOLS` to a directory
-containing `aapt2`, `d8.jar`, `android.jar` and `apksigner.jar`, which only
-LAN Share needs. For a standard SDK installation these can be symlinks. Set `NDK` to the NDK directory, which only
+containing `aapt2`, `d8.jar`, `android.jar` and `apksigner.jar`. For a standard SDK installation these can be symlinks. Set `NDK` to the NDK directory, which only
 Terminal and PyRunner need. Set `PYTHON` to the Python package for Android, about
 22 MB, which only PyRunner needs. Its build script checks the file's SHA-256.
 

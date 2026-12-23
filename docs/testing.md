@@ -132,6 +132,21 @@ and being found after long standby were not exercised. Neither were the app's ow
 notifications at the first start, its layout behind the system bars on Android 15 and later, and whether
 Play Protect still warns there.
 
+### targetSdk 35 in every app, 2026-12-23
+
+Dashboard 19, Hotspot 4, Browser 7, Terminal 6 and PyRunner 4, as copies under other package names with
+throwaway keys. Android 14, dark, three-button navigation. Raising the number alone made Dashboard and
+Terminal crash at the start.
+
+- LG G820N: Hotspot opened the tethering page. Dashboard showed its cards, and the picker listed the
+  installed apps. Terminal and PyRunner: see their NOTES.md.
+- Xperia XZ1 Compact: Browser opened a page, showed the keyboard below the address bar and below a field
+  at the end of a page, entered and left full screen, downloaded a file and opened Settings.
+- LAN Share: see above.
+
+Not exercised: installing over the released versions, Android 10 to 13 and 15 or later, the light theme,
+Play Protect, Dashboard as Home with its cover over Recents, and One UI's icons.
+
 ## Repeat on an approved test phone
 
 1. List devices and select the intended phone. Record its original theme,
