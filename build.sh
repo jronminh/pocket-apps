@@ -3,7 +3,7 @@
 set -euo pipefail
 root=$(cd "$(dirname "$0")" && pwd)
 keys=$(realpath -e "${KEYS:?set KEYS to the directory containing the six signing keys}")
-TOOLS=$(realpath -e "${TOOLS:?set TOOLS to the directory containing aapt2, d8.jar and android.jar}")
+TOOLS=$(realpath -e "${TOOLS:?set TOOLS to the directory containing aapt2, d8.jar, android.jar and apksigner.jar}")
 NDK=$(realpath -e "${NDK:?set NDK to the Android NDK directory, used by Terminal and PyRunner}")
 PYTHON=$(realpath -e "${PYTHON:?set PYTHON to the Python package named in pyrunner/build.sh}")
 export TOOLS NDK PYTHON

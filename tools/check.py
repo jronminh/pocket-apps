@@ -48,6 +48,9 @@ def check(name, package, aapt2, signers):
                             stdout=subprocess.PIPE, text=True, check=True)
     if "jar verified." not in result.stdout or "unsigned entries" in result.stdout:
         raise ValueError("missing or incomplete JAR signature")
+    # Android 11 and later install these only with a newer signature. This fails without one.
+    if int(fields["targetSdkVersion:"]) >= 30:
+        subprocess.check_output(["java", "-jar", aapt2.with_name("apksigner.jar"), "verify", apk])
     if signers is not None:
         cert = subprocess.check_output(["keytool", "-J-Duser.language=en", "-printcert",
                                         "-jarfile", apk], text=True)

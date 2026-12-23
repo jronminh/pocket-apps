@@ -1,5 +1,6 @@
 package local.lanshare;
 
+import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.app.NotificationManager;
@@ -9,6 +10,7 @@ import android.content.ClipboardManager;
 import android.content.ContentResolver;
 import android.content.Intent;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.SystemClock;
 import android.provider.Settings;
@@ -49,7 +51,9 @@ public final class MainActivity extends Activity {
         super.onCreate(state);
         setContentView(R.layout.main);
         hub = Hub.get(this);
-        hub.firstOpen();
+        if (hub.firstOpen() && Build.VERSION.SDK_INT >= 33) {
+            requestPermissions(new String[] {Manifest.permission.POST_NOTIFICATIONS}, 0);
+        }
         on = findViewById(R.id.on);
         name = findViewById(R.id.name);
         problem = findViewById(R.id.problem);
@@ -258,12 +262,12 @@ public final class MainActivity extends Activity {
             if (settled()) r.transfer.cancel();
         });
         TextView act = row.findViewById(R.id.act);
-        Intent open = arrived ? Words.open(this, r) : null;
+        Intent open = arrived ? Words.open(r) : null;
         act.setVisibility(arrived ? View.VISIBLE : View.GONE);
         act.setText(open != null ? R.string.open : R.string.copy);
         act.setOnClickListener(v -> {
             if (!settled()) return;
-            if (open != null) open(open);
+            if (open != null) open(open, !r.isText);
             else copy(r);
         });
         row.setOnClickListener(r.active() ? null : v -> {
@@ -298,11 +302,13 @@ public final class MainActivity extends Activity {
         }
     }
 
-    private void open(Intent intent) {
+    /** A file that no app opens is still shown in the list of downloads. */
+    private void open(Intent intent, boolean file) {
         try {
             startActivity(intent);
         } catch (ActivityNotFoundException | SecurityException e) {
-            toast(getString(R.string.no_app));
+            if (file) open(Words.downloads(), false);
+            else toast(getString(R.string.no_app));
         }
     }
 

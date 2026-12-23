@@ -71,18 +71,20 @@ final class Words {
         return r.total <= 0 ? 0 : (int) Math.min(1000, r.done * 1000.0 / r.total);
     }
 
+    static Intent downloads() {
+        return new Intent(DownloadManager.ACTION_VIEW_DOWNLOADS);
+    }
+
     /** Opens the received link or files. Null for a text that is not a link. */
-    static Intent open(Context context, Request r) {
+    static Intent open(Request r) {
         if (r.isText) {
             String text = r.text == null ? "" : r.text.trim();
             return text.length() <= LONGEST_LINK && text.matches("(?i)https?://\\S+")
                     ? new Intent(Intent.ACTION_VIEW, Uri.parse(text)) : null;
         }
-        Intent downloads = new Intent(DownloadManager.ACTION_VIEW_DOWNLOADS);
         // Installing needs a permission this app does not have. The Files app can do it.
-        if (r.place == null || r.name.toLowerCase(Locale.ROOT).endsWith(".apk")) return downloads;
-        Intent file = new Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(r.place), Downloads.type(r.name))
+        if (r.place == null || r.name.toLowerCase(Locale.ROOT).endsWith(".apk")) return downloads();
+        return new Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(r.place), Downloads.type(r.name))
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-        return file.resolveActivity(context.getPackageManager()) == null ? downloads : file;
     }
 }

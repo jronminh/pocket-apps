@@ -117,15 +117,20 @@ Compact (both Android 14, dark, on USB power, same Wi-Fi). `lanshare/test.sh` pa
 - A 50 MB file arrived each way with the same SHA-256, once with the receiver hidden after
   accepting and once with the sender hidden before the answer. A declined file left nothing.
 - The log was still there after a forced stop. Share in the Files app opened the screen with the file.
-- Started from its icon, the app made Android ask about notifications. Started by adb it did not.
 
 - With notifications allowed, a request to the hidden app showed one. Tapping it opened the log, where
   the request could be accepted. The end of a transfer to the hidden app showed one too.
 - Two files (105 MB) picked in the Files app went as one request and both were saved.
 - A request nobody answered ended as No answer on both phones after two minutes, with a notification.
 
-No crash entries were found. The light theme, a phone with its screen off, battery use and being found
-after long standby were not exercised.
+- After raising targetSdk from 29 to 35 it installed over the earlier build and kept the log. Files both
+  ways, a request to the hidden app and Open worked again. `am crash` on the hidden app brought its service
+  back within four seconds, and the other phone found it again.
+
+No crash entries were found, apart from that one. The light theme, a phone with its screen off, battery use
+and being found after long standby were not exercised. Neither were the app's own question about
+notifications at the first start, its layout behind the system bars on Android 15 and later, and whether
+Play Protect still warns there.
 
 ## Repeat on an approved test phone
 

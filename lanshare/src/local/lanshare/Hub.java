@@ -60,8 +60,11 @@ final class Hub implements Engine.Host {
         return settings.getBoolean("on", false);
     }
 
-    void firstOpen() {
-        if (!settings.contains("on")) setOn(true);
+    /** True the first time. */
+    boolean firstOpen() {
+        if (settings.contains("on")) return false;
+        setOn(true);
+        return true;
     }
 
     void setOn(boolean on) {
@@ -130,7 +133,12 @@ final class Hub implements Engine.Host {
     private void update() {
         main.removeCallbacks(update);
         if ((on() || !engine.active().isEmpty()) && !TransferService.running()) {
-            context.startForegroundService(service(null));
+            try {
+                context.startForegroundService(service(null));
+            } catch (IllegalStateException e) {
+                // Android 12 and later do not allow this in the background. The screen starts it again.
+                android.util.Log.w("LanShare", "The service cannot start now", e);
+            }
         }
         TransferService.update();
         if (screen != null) screen.run();

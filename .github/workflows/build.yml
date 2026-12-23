@@ -28,6 +28,7 @@ jobs:
           mkdir -p "$tools" "$RUNNER_TEMP/keys"
           ln -s "$ANDROID_HOME/build-tools/35.0.1/aapt2" "$tools/aapt2"
           ln -s "$ANDROID_HOME/build-tools/35.0.1/lib/d8.jar" "$tools/d8.jar"
+          ln -s "$ANDROID_HOME/build-tools/35.0.1/lib/apksigner.jar" "$tools/apksigner.jar"
           ln -s "$ANDROID_HOME/platforms/android-35/android.jar" "$tools/android.jar"
           {
             echo "TOOLS=$tools"

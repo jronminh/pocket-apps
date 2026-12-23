@@ -58,7 +58,14 @@ public final class TransferService extends Service {
         lastStart = startId;
         Hub hub = Hub.get(this);
         // Required after startForegroundService, even if there is nothing left to do.
-        startForeground(RUNNING, ongoing(hub));
+        try {
+            startForeground(RUNNING, ongoing(hub));
+        } catch (IllegalStateException e) {
+            // Android 12 and later may not allow it after they ended the app. It waits for the user to open it.
+            android.util.Log.w("LanShare", "Cannot run in the background now", e);
+            stopSelf();
+            return START_NOT_STICKY;
+        }
         // Android ended the app and started the service again.
         if (intent == null && hub.on()) hub.start();
         refresh();
