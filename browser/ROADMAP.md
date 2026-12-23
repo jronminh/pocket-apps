@@ -53,7 +53,7 @@ edits. These two cases were identified by code review and remain untested.
   the Galaxy S23 FE (Android 16, API 36). Browser v6 targets API 29 and
   its v1 signature verified. The reported wording matches Google's
   [older Android version warning](https://developers.google.com/android/play-protect/warning-dev-guidance).
-- [ ] Evaluate raising targetSdk to 35 while keeping minSdk 29 and
+- [x] Evaluate raising targetSdk to 35 while keeping minSdk 29 and
   compileSdk 35. Use apksigner with the existing Browser key and verify
   v2/v3 signatures. Update the host signature check accordingly.
 - [ ] Test in-place upgrades from v6, including Android 10 support. Check
