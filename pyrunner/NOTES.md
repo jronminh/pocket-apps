@@ -9,9 +9,12 @@ Runs a Python script saved on the phone and shows it in a terminal. Labels:
 | --- | --- |
 | Standard Python and its standard library only. No pip, no added modules | Owner |
 | The script runs in place, with its own folder as the working directory | Owner. Sibling imports and `open("out.txt", "w")` behave as on a computer |
-| Permissions: read storage, write storage, Internet | Owner agreed to all three. Internet is for `urllib`, `http` and `socket` |
+| Permissions: read storage, write storage, Internet, foreground service | Owner agreed to all four. Internet is for `urllib`, `http` and `socket` |
 | Java interface, small C program for Python. The code is new; no history from the old repository | Owner approved the plan for pass 1 |
 | Tested on the LG G8, not on the S21 FE | The S21 FE is the stable hotspot |
+
+| Icon `>>>`, not the Python logo | Owner. The logo is a trademark |
+| Exit in the menu; Back stops a running script, otherwise it closes the app | Owner. The first Back keeps the output on the screen (Claude) |
 
 ## Design (Claude, open to change)
 
@@ -24,7 +27,7 @@ Runs a Python script saved on the phone and shows it in a terminal. Labels:
 | `SSL_CERT_FILE` points to a PEM file written from the system entries of `AndroidCAStore` | OpenSSL cannot use Android's certificate folder [I] |
 | Terminal code from `../terminal/vendor`, unchanged | Same pty, colours and keyboard as Terminal |
 | minSdk 29, targetSdk 29, `requestLegacyExternalStorage`, v1 signature, arm64 only | Plain paths to shared storage; same build style as the other apps |
-| Package `local.pyrunner`, versionCode 2 | The old app set no version code |
+| Package `local.pyrunner`, versionCode 3 | The old app set no version code. Version 2 was only a test build |
 
 `print()` goes to logcat only when `sys.executable` is empty
 (`_android_support.py` [R]), so a normal command line keeps it on the terminal.
@@ -35,7 +38,7 @@ Open the app, pick a `.py` file, see it run. Appetite: at most two rounds of
 fixes on the phone, then stop and show the owner.
 
 **State on 2026-12-23.** All five checks passed on the LG G8, with the first
-build and again with a second one that fixes two faults. No independent review yet.
+build and again with a second one that fixes two faults.
 
 | # | Done check on the LG G8 (Android 14) | Status |
 | --- | --- | --- |
@@ -70,13 +73,43 @@ Faults fixed in the second build, both confirmed on the LG G8 [M]:
    several files at once left them named `.p`. `t1_all.py` covers checks 1, 3 and 4,
    `t2_loop.py` check 2, `t3_err.py` an error exit, `t4_flood.py` complete output
    and `t5_child.py` Stop with a program started by the script.
-4. Have someone other than the author review `python.c`, the activity
-   lifecycle and `Script.java`.
 
-## Not in pass 1
+## Pass 2, version 3
 
-- Opening a `.py` file from a file manager. Another app could then start code
-  that has storage and network access, so it needs a confirmation step.
-- Icon, settings, README, `build.sh` and `tools/check.py` in the root, CI,
-  release key and publishing.
-- A foreground service. Android may stop a script while the app is in the background.
+Owner asked for the icon and for all the points that were left out of pass 1.
+
+| Choice | Why |
+| --- | --- |
+| A script from another app runs only after a question. Only `content` URIs; Run works after 0.7 s and not while another window covers the question; the sender's name comes last and without hidden characters | Any app can start the activity |
+| A copy that came from another app is not in the recent list, and Run again uses the same copy | The other app could send something else later, without the question |
+| Recent scripts: six, stored as a path, or as a document with a kept permission | One tap instead of the file picker |
+| Foreground service while a script runs, with Stop. No wake lock | Android may otherwise end the app in the background. The CPU can still sleep with the screen off |
+| `python.c` replaces Python's line reader for `input()` | Android's `fgets` starts again after a signal, so ^C had no effect until Enter [M] |
+
+An independent review (a second Claude session, reading only) found no serious
+fault and ten smaller ones. All ten were changed in the source.
+
+| Check on the LG G8 | Status |
+| --- | --- |
+| Icon in system settings and in the notification | pass [M] |
+| Opening from Files: question and Run | pass [M] |
+| Opening from Files: Cancel, a theme change during the question, and while another script runs | pass [M] before the review changes |
+| The service ends with the script | pass [M] |
+| The service keeps the script alive after Home and `am kill`; Stop in the notification | pass [M] before the review changes |
+| `t6_input.py`: ^C, Ctrl+D and a signal during `input()` | pass [M] |
+| Back stops the script and keeps its output, a second Back closes the app; Exit does both. No process, service or recent task is left | pass [M] |
+| `t1_all.py`, `t5_child.py` with Stop, `t7_session.py` | pass [M]; badssl.com reset the connection in this run |
+| Three quick Backs with the keyboard open | no crash in two runs [M] |
+| Without storage permission, Run again keeps the file that the copy wrote | pass [M] |
+| A deleted script in the recent list shows an error | pass [M] |
+
+Not tried: a document provider that never answers, a covering window, and a
+script that runs for a long time with the screen off.
+
+`tools/check.py` needs Google's `aapt2`. Debian's prints `sdkVersion`, not `minSdkVersion`.
+
+## Not included
+
+- pip and other modules (owner).
+- A prompt for the notification permission. On Android 13 or later the
+  notification stays hidden until it is allowed in the system settings.

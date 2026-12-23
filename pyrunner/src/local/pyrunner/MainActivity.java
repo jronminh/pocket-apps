@@ -13,6 +13,9 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.text.SpannableStringBuilder;
+import android.text.Spanned;
+import android.text.style.RelativeSizeSpan;
 import android.util.Log;
 import android.util.TypedValue;
 import android.view.ContextMenu;
@@ -26,6 +29,7 @@ import android.view.inputmethod.InputMethodManager;
 import android.widget.Button;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 import android.widget.ToggleButton;
@@ -39,6 +43,7 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -48,17 +53,27 @@ public final class MainActivity extends Activity implements TerminalClient {
     private static final int RUN_AGAIN = 2;
     private static final int STOP = 3;
     private static final int PASTE = 4;
+    private static final int RECENT = 5;
+    private static final int EXIT = 6;
     private static final int PICK = 1;
     private static final int STORAGE = 1;
     private static final String[] STORAGE_PERMISSIONS = {
             Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE};
 
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
-    private static final ExecutorService WORK = Executors.newSingleThreadExecutor();
+    // Another app's provider may never answer, so it must not hold the only thread.
+    private static final ExecutorService WORK = Executors.newCachedThreadPool();
+    private static final int NAME_TIMEOUT = 3000;
+    private static final int OFFER_DELAY = 700;
 
     // A script outlives the activity when Android recreates it. Main thread only.
     private static MainActivity front;
-    private static Uri picked;
+    /** Chosen, but storage permission is not settled yet. */
+    private static Uri pending;
+    private static boolean pendingOffered;
+    /** Where the script on the screen came from. */
+    private static Uri current;
+    private static boolean currentOffered;
     private static Script script;
     private static TerminalSession session;
     /** Started once the running script has ended. */
@@ -66,13 +81,21 @@ public final class MainActivity extends Activity implements TerminalClient {
     /** The last session that has shown its first line. */
     private static TerminalSession introduced;
     private static boolean preparing;
+    /** Results of older preparations are ignored. */
+    private static int preparation;
     private static String failure;
+    /** A script from another app that waits for the answer to the question. */
+    private static Uri offered;
+    private static String offeredName;
+    private static int offerNumber;
     private static float textSize = 14;
 
     private TerminalView view;
     private View start;
     private TextView message;
     private Button openButton;
+    private LinearLayout recents;
+    private AlertDialog offer;
     private ToggleButton ctrl;
 
     @Override
@@ -103,7 +126,14 @@ public final class MainActivity extends Activity implements TerminalClient {
         column.setGravity(Gravity.CENTER);
         column.addView(message);
         column.addView(openButton, new LinearLayout.LayoutParams(-2, -2));
-        start = column;
+        recents = new LinearLayout(this);
+        recents.setOrientation(LinearLayout.VERTICAL);
+        recents.setPadding(0, dp(16), 0, dp(16));
+        column.addView(recents);
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(true);
+        scroll.addView(column);
+        start = scroll;
 
         FrameLayout root = new FrameLayout(this);
         root.addView(terminal);
@@ -122,22 +152,39 @@ public final class MainActivity extends Activity implements TerminalClient {
         if (session != null) session.updateTerminalSessionClient(this);
         refresh();
         showFailure();
+        if (state == null) receive(getIntent());
+        showOffer();
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        receive(intent);
     }
 
     @Override
     protected void onDestroy() {
         if (front == this) front = null;
+        if (offer != null) offer.dismiss();
         super.onDestroy();
     }
 
     @Override
     public void onBackPressed() {
-        next = null;
+        // The first press keeps the output on the screen.
+        if (preparing || isRunning()) stop();
+        else exit();
+    }
+
+    private void exit() {
         stop();
         session = null;
         script = null;
-        picked = null;
-        finish();
+        pending = null;
+        current = null;
+        offered = null;
+        RunService.finished();
+        finishAndRemoveTask();
     }
 
     /** Shows the terminal if there is a script, otherwise the start screen. */
@@ -146,7 +193,7 @@ public final class MainActivity extends Activity implements TerminalClient {
         view.setVisibility(terminal ? View.VISIBLE : View.INVISIBLE);
         start.setVisibility(terminal ? View.GONE : View.VISIBLE);
         message.setText(preparing ? R.string.preparing : R.string.intro);
-        openButton.setEnabled(!preparing);
+        if (!terminal) showRecents();
         if (terminal && view.getCurrentSession() != session) {
             view.stopTextSelectionMode();
             view.attachSession(session);
@@ -170,10 +217,15 @@ public final class MainActivity extends Activity implements TerminalClient {
     protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
         if (request != PICK || result != RESULT_OK || data == null || data.getData() == null) return;
-        picked = data.getData();
+        open(data.getData(), false);
+    }
+
+    private void open(Uri uri, boolean fromOffer) {
+        pending = uri;
+        pendingOffered = fromOffer;
         if (checkSelfPermission(STORAGE_PERMISSIONS[0]) == PackageManager.PERMISSION_GRANTED
                 && checkSelfPermission(STORAGE_PERMISSIONS[1]) == PackageManager.PERMISSION_GRANTED) {
-            run();
+            openPending();
         } else {
             requestPermissions(STORAGE_PERMISSIONS, STORAGE);
         }
@@ -181,44 +233,175 @@ public final class MainActivity extends Activity implements TerminalClient {
 
     @Override
     public void onRequestPermissionsResult(int request, String[] permissions, int[] results) {
-        // Without storage a copy of the script still runs.
-        if (request == STORAGE) run();
+        // Without storage a copy of the script still runs. An empty answer means
+        // that another request is still open.
+        if (request == STORAGE && results.length > 0) openPending();
     }
 
-    private void run() {
-        if (picked == null || preparing) return;
+    /** Another app can start this activity, so its script runs only after a question. */
+    private void receive(Intent intent) {
+        if (intent == null || !Intent.ACTION_VIEW.equals(intent.getAction())
+                || (intent.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return;
+        Uri uri = intent.getData();
+        if (uri == null || !"content".equals(uri.getScheme())) return;
+        Context app = getApplicationContext();
+        int number = ++offerNumber;
+        WORK.execute(() -> {
+            String name;
+            try {
+                name = Script.name(app, uri);
+            } catch (RuntimeException error) {
+                name = Script.UNKNOWN;
+            }
+            String shown = name;
+            MAIN.post(() -> offer(number, uri, shown));
+        });
+        MAIN.postDelayed(() -> offer(number, uri, Script.UNKNOWN), NAME_TIMEOUT);
+    }
+
+    private static void offer(int number, Uri uri, String name) {
+        // Only the first answer for the last intent counts.
+        if (number != offerNumber) return;
+        offerNumber++;
+        offered = uri;
+        offeredName = name;
+        if (front != null) front.showOffer();
+    }
+
+    private void showOffer() {
+        if (offered == null || isFinishing()) return;
+        if (offer != null) offer.dismiss();
+        Uri uri = offered;
+        // The sender chooses the name, so it comes last.
+        String text = getString(R.string.offer);
+        if (isRunning()) text += "\n\n" + getString(R.string.offer_stops);
+        text += "\n\n" + offeredName;
+        offer = new AlertDialog.Builder(this)
+                .setTitle(R.string.offer_title)
+                .setMessage(text)
+                .setPositiveButton(R.string.run, (dialog, which) -> {
+                    offered = null;
+                    open(uri, true);
+                })
+                .setNegativeButton(android.R.string.cancel, (dialog, which) -> offered = null)
+                .setOnCancelListener(dialog -> offered = null)
+                .create();
+        offer.show();
+        // Another app must not cover the question, or show it under a finger that is already tapping.
+        Button run = offer.getButton(AlertDialog.BUTTON_POSITIVE);
+        run.setEnabled(false);
+        run.postDelayed(() -> run.setEnabled(true), OFFER_DELAY);
+        run.setOnTouchListener((v, event) -> {
+            if ((event.getFlags() & (MotionEvent.FLAG_WINDOW_IS_OBSCURED | MotionEvent.FLAG_WINDOW_IS_PARTIALLY_OBSCURED)) == 0) {
+                return false;
+            }
+            if (event.getActionMasked() == MotionEvent.ACTION_DOWN) {
+                Toast.makeText(this, R.string.covered, Toast.LENGTH_LONG).show();
+            }
+            return true;
+        });
+    }
+
+    private void showRecents() {
+        recents.removeAllViews();
+        List<Recents.Entry> entries = Recents.load(this);
+        if (entries.isEmpty()) return;
+        TextView title = new TextView(this);
+        title.setText(R.string.recent);
+        title.setAccessibilityHeading(true);
+        title.setPadding(dp(24), dp(8), dp(24), dp(8));
+        recents.addView(title);
+        TypedValue ripple = new TypedValue();
+        getTheme().resolveAttribute(android.R.attr.selectableItemBackground, ripple, true);
+        for (Recents.Entry entry : entries) {
+            TextView row = new TextView(this);
+            row.setText(label(entry));
+            row.setTextSize(16);
+            row.setMinHeight(dp(48));
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(dp(24), dp(8), dp(24), dp(8));
+            row.setBackgroundResource(ripple.resourceId);
+            row.setOnClickListener(v -> open(entry.uri, false));
+            recents.addView(row, new LinearLayout.LayoutParams(-1, -2));
+        }
+    }
+
+    private void chooseRecent() {
+        List<Recents.Entry> entries = Recents.load(this);
+        CharSequence[] labels = new CharSequence[entries.size()];
+        for (int i = 0; i < labels.length; i++) labels[i] = label(entries.get(i));
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.recent)
+                .setItems(labels, (dialog, which) -> open(entries.get(which).uri, false))
+                .setNeutralButton(R.string.clear_recent, (dialog, which) -> {
+                    Recents.clear(this);
+                    refresh();
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+    }
+
+    private static CharSequence label(Recents.Entry entry) {
+        SpannableStringBuilder label = new SpannableStringBuilder(entry.name);
+        String folder = entry.folder();
+        if (!folder.isEmpty()) {
+            int from = label.length();
+            label.append("\n").append(folder.replaceFirst("^/storage/emulated/0/", ""));
+            label.setSpan(new RelativeSizeSpan(0.8f), from, label.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
+        return label;
+    }
+
+    private void openPending() {
+        if (pending == null) return;
+        Uri uri = pending;
+        pending = null;
+        prepare(uri, pendingOffered, null);
+    }
+
+    private void runAgain() {
+        if (current == null || preparing) return;
+        // The answer was for this copy. The other app may send something else now.
+        prepare(current, currentOffered, currentOffered && script.copy ? script : null);
+    }
+
+    private void prepare(Uri uri, boolean fromOffer, Script known) {
         preparing = true;
+        int number = ++preparation;
         refresh();
         Context app = getApplicationContext();
-        Uri uri = picked;
         WORK.execute(() -> {
             try {
                 PythonHome home = PythonHome.prepare(app);
-                Script opened = Script.open(app, uri);
+                Script opened = known != null ? known : Script.open(app, uri);
                 String[] environment = environment(app, home);
-                MAIN.post(() -> prepared(uri, opened, environment, app, null));
+                MAIN.post(() -> prepared(number, uri, fromOffer, opened, environment, app, null));
             } catch (IOException | RuntimeException error) {
                 Log.e("PyRunner", "Cannot run the script", error);
                 String text = error.getMessage() == null ? error.toString() : error.getMessage();
-                MAIN.post(() -> prepared(uri, null, null, app, text));
+                MAIN.post(() -> prepared(number, uri, fromOffer, null, null, app, text));
             }
         });
     }
 
-    private static void prepared(Uri uri, Script opened, String[] environment, Context app, String error) {
+    private static void prepared(int number, Uri uri, boolean fromOffer, Script opened,
+            String[] environment, Context app, String error) {
+        if (number != preparation) return;
         preparing = false;
-        if (uri.equals(picked)) {
-            if (opened == null) {
-                failure = error;
-            } else {
-                // Android moves this folder with each update, so ask every time.
-                String python = new File(app.getApplicationInfo().nativeLibraryDir, "libpython_main.so").getPath();
-                script = opened;
-                next = new TerminalSession(python, opened.file.getParent(),
-                        new String[]{python, opened.file.getPath()}, environment, null, front);
-                if (isRunning()) stop();
-                else startNext();
-            }
+        if (opened == null) {
+            failure = error;
+        } else {
+            // Android moves this folder with each update, so ask every time.
+            String python = new File(app.getApplicationInfo().nativeLibraryDir, "libpython_main.so").getPath();
+            script = opened;
+            current = opened.copy ? uri : Uri.fromFile(opened.file);
+            currentOffered = fromOffer;
+            // A later version of an offered copy would run without the question.
+            if (!fromOffer || !opened.copy) Recents.add(app, uri, opened);
+            next = new TerminalSession(python, opened.file.getParent(),
+                    new String[]{python, opened.file.getPath()}, environment, null, front);
+            if (isRunning()) session.finishIfRunning();
+            else startNext();
         }
         if (front != null) {
             front.refresh();
@@ -252,6 +435,9 @@ public final class MainActivity extends Activity implements TerminalClient {
         if (front != null) {
             session.updateTerminalSessionClient(front);
             front.refresh();
+        } else {
+            // It starts when the app is opened again.
+            RunService.finished();
         }
     }
 
@@ -262,28 +448,45 @@ public final class MainActivity extends Activity implements TerminalClient {
         new AlertDialog.Builder(this).setMessage(text).setPositiveButton(android.R.string.ok, null).show();
     }
 
+    /** For the service. */
+    static TerminalSession runningSession() {
+        return isRunning() ? session : null;
+    }
+
+    static String scriptName() {
+        return script == null ? "" : script.file.getName();
+    }
+
     private static boolean isRunning() {
         // Before it starts the pid is 0, and killing 0 would end this app.
         return session != null && session.getPid() > 0;
     }
 
+    /** Stops the script and forgets the one that would follow. */
     private static void stop() {
+        next = null;
+        pending = null;
+        preparation++;
+        preparing = false;
         if (isRunning()) session.finishIfRunning();
+        if (front != null) front.refresh();
     }
 
     @Override
     public boolean onCreateOptionsMenu(Menu menu) {
         menu.add(Menu.NONE, OPEN, Menu.NONE, R.string.open);
+        menu.add(Menu.NONE, RECENT, Menu.NONE, R.string.recent);
         menu.add(Menu.NONE, RUN_AGAIN, Menu.NONE, R.string.run_again);
         menu.add(Menu.NONE, STOP, Menu.NONE, R.string.stop);
+        menu.add(Menu.NONE, EXIT, Menu.NONE, R.string.exit);
         return true;
     }
 
     @Override
     public boolean onPrepareOptionsMenu(Menu menu) {
-        menu.findItem(OPEN).setEnabled(!preparing);
+        menu.findItem(RECENT).setEnabled(!Recents.load(this).isEmpty());
         menu.findItem(RUN_AGAIN).setEnabled(script != null && !preparing);
-        menu.findItem(STOP).setEnabled(isRunning());
+        menu.findItem(STOP).setEnabled(preparing || isRunning());
         return super.onPrepareOptionsMenu(menu);
     }
 
@@ -291,8 +494,10 @@ public final class MainActivity extends Activity implements TerminalClient {
     public boolean onOptionsItemSelected(MenuItem item) {
         switch (item.getItemId()) {
             case OPEN: pick(); return true;
-            case RUN_AGAIN: run(); return true;
+            case RECENT: chooseRecent(); return true;
+            case RUN_AGAIN: runAgain(); return true;
             case STOP: stop(); return true;
+            case EXIT: exit(); return true;
             default: return super.onOptionsItemSelected(item);
         }
     }
@@ -365,14 +570,14 @@ public final class MainActivity extends Activity implements TerminalClient {
         ctrl.setChecked(false);
         if (current.isRunning()) return false;
         // Some keyboards send Enter as text, which TerminalView decodes as Ctrl+M.
-        if (codePoint == '\r' || codePoint == '\n' || (ctrlDown && (codePoint == 'm' || codePoint == 'M'))) run();
+        if (codePoint == '\r' || codePoint == '\n' || (ctrlDown && (codePoint == 'm' || codePoint == 'M'))) runAgain();
         return true;
     }
 
     @Override
     public boolean onKeyDown(int keyCode, KeyEvent event, TerminalSession current) {
         if ((keyCode != KeyEvent.KEYCODE_ENTER && keyCode != KeyEvent.KEYCODE_NUMPAD_ENTER) || current.isRunning()) return false;
-        if (event.getRepeatCount() == 0) run();
+        if (event.getRepeatCount() == 0) runAgain();
         return true;
     }
 
@@ -397,6 +602,9 @@ public final class MainActivity extends Activity implements TerminalClient {
 
     @Override
     public void onEmulatorSet() {
+        // The view can still change its size after the activity gave up the session.
+        TerminalSession shown = view.getCurrentSession();
+        if (shown == null || shown != session || shown.getEmulator() == null) return;
         int foreground = getColor(R.color.terminal_foreground);
         setColor(TextStyle.COLOR_INDEX_FOREGROUND, foreground);
         setColor(TextStyle.COLOR_INDEX_CURSOR, foreground);
@@ -405,6 +613,7 @@ public final class MainActivity extends Activity implements TerminalClient {
         // This is also called after each change of size.
         if (session == introduced) return;
         introduced = session;
+        RunService.start(getApplicationContext());
         if (script != null && script.copy) {
             byte[] notice = (getString(R.string.running_copy) + "\r\n").getBytes(StandardCharsets.UTF_8);
             session.getEmulator().append(notice, notice.length);
@@ -423,9 +632,14 @@ public final class MainActivity extends Activity implements TerminalClient {
 
     @Override
     public void onSessionFinished(TerminalSession finished) {
-        if (finished != session) return;
-        if (next != null) startNext();
-        else if (front != null) front.invalidateOptionsMenu();
+        // After Back there is no session, but the service still has to end.
+        if (finished != session && session != null) return;
+        if (next != null) {
+            startNext();
+            return;
+        }
+        RunService.finished();
+        if (front != null) front.invalidateOptionsMenu();
     }
 
     @Override public void onColorsChanged(TerminalSession changed) { view.invalidate(); }

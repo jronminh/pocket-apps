@@ -27,9 +27,55 @@ static void wait_for_screen(void)
         ;
 }
 
+// Reads a line for input(). Python's own version uses fgets(), which on Android
+// starts again after a signal, so that Ctrl+C had no effect until Enter.
+static char *read_line(FILE *in, FILE *out, const char *prompt)
+{
+    fflush(out);
+    if (prompt)
+        fputs(prompt, stderr);
+    fflush(stderr);
+
+    size_t length = 0, size = 128;
+    char *line = PyMem_RawMalloc(size);
+    while (line) {
+        ssize_t n = read(fileno(in), line + length, 1);
+        if (n < 0 && errno == EINTR) {
+            // Python calls this function without holding its lock.
+            PyGILState_STATE state = PyGILState_Ensure();
+            int raised = PyErr_CheckSignals();
+            PyGILState_Release(state);
+            if (raised) {
+                PyMem_RawFree(line);
+                return NULL;
+            }
+            continue;
+        }
+        if (n > 0)
+            length++;
+        // An empty line without a newline means the end of the input.
+        if (n <= 0 || line[length - 1] == '\n') {
+            line[length] = 0;
+            return line;
+        }
+        if (length + 1 == size) {
+            char *larger = PyMem_RawRealloc(line, size *= 2);
+            if (!larger)
+                PyMem_RawFree(line);
+            line = larger;
+        }
+    }
+    PyGILState_STATE state = PyGILState_Ensure();
+    PyErr_NoMemory();
+    PyGILState_Release(state);
+    return NULL;
+}
+
 int main(int argc, char **argv)
 {
-    if (getsid(0) != getpid() || !isatty(STDIN_FILENO) || !isatty(STDOUT_FILENO))
+    PyOS_ReadlineFunctionPointer = read_line;
+    // A script can start Python in a new session. That one does not own the terminal.
+    if (getsid(0) != getpid() || tcgetpgrp(STDIN_FILENO) != getpgrp() || !isatty(STDOUT_FILENO))
         return Py_BytesMain(argc, argv);
 
     // Android apps ignore SIGHUP and programs inherit that. Restore it, so that

@@ -1,4 +1,5 @@
 <resources>
+    <color name="icon">#24567F</color>
     <color name="terminal_background">#F6F8FA</color>
     <color name="terminal_foreground">#182C3A</color>
     <color name="key_row">#E8EEF2</color>

@@ -9,6 +9,7 @@ one job, without Gradle, Google Play services or root.
 | [Hotspot](hotspot/) | One tap to the system page for hotspot and USB tethering. | 8+ |
 | [Browser](browser/) | Web links, search and downloads on the system WebView. | 10+ |
 | [Terminal](terminal/) | One terminal session with a shell or a command you choose. | 10+, 64-bit ARM |
+| [PyRunner](pyrunner/) | Runs a Python script saved on the phone in a terminal. | 10+, 64-bit ARM |
 
 ## Install
 
@@ -24,7 +25,7 @@ Install newer releases over the old ones to keep settings.
 
 - How to use each app: [Dashboard](dashboard/README.md),
   [Hotspot](hotspot/README.md), [Browser](browser/README.md),
-  [Terminal](terminal/README.md)
+  [Terminal](terminal/README.md), [PyRunner](pyrunner/README.md)
 - [Build and sign the APKs](docs/building.md)
 - [What was tested, and on which phones](docs/testing.md)
 
@@ -33,4 +34,5 @@ These are personal apps, shared as they are.
 ## License
 
 [GPL-3.0-only](LICENSE). Terminal includes Termux's terminal libraries under the
-[Apache License 2.0](terminal/vendor/README.md).
+[Apache License 2.0](terminal/vendor/README.md), and so does PyRunner. PyRunner also
+includes [Python](https://docs.python.org/3/license.html) under its own license.

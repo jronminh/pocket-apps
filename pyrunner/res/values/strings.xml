@@ -3,6 +3,16 @@
     <string name="open">Open script</string>
     <string name="run_again">Run again</string>
     <string name="stop">Stop</string>
+    <string name="recent">Recent scripts</string>
+    <string name="clear_recent">Clear list</string>
+    <string name="run">Run</string>
+    <string name="offer_title">Run this script?</string>
+    <string name="offer">Another app sent this script. It can read and change your files and use the Internet. Only run scripts you trust.</string>
+    <string name="covered">Another app covers this question. Close it first.</string>
+    <string name="offer_stops">The running script will be stopped.</string>
+    <string name="running_channel">Running script</string>
+    <string name="script_running">Script running</string>
+    <string name="exit">Exit</string>
     <string name="paste">Paste</string>
     <string name="intro">Choose a Python script on this phone.</string>
     <string name="preparing">Preparing Python…</string>

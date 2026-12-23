@@ -1,4 +1,4 @@
-# Every push and pull request: build and check the four APKs with throwaway keys.
+# Every push and pull request: build and check the five APKs with throwaway keys.
 # A date tag such as 2026.12.23: sign with the real keys and publish a release.
 name: Build
 
@@ -36,10 +36,18 @@ jobs:
           } >> "$GITHUB_ENV"
           echo "$JAVA_HOME_21_X64/bin" >> "$GITHUB_PATH"
 
+      # pyrunner/build.sh names the version and checks the file.
+      - name: Download Python for Android
+        run: |
+          version=$(sed -n 's/^VERSION=//p' pyrunner/build.sh)
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/python.tar.gz" \
+            "https://www.python.org/ftp/python/$version/python-$version-aarch64-linux-android.tar.gz"
+          echo "PYTHON=$RUNNER_TEMP/python.tar.gz" >> "$GITHUB_ENV"
+
       - name: Create throwaway keys
         if: github.ref_type != 'tag'
         run: |
-          for name in dashboard shortcuts browser term; do
+          for name in dashboard shortcuts browser term pyrunner; do
             keytool -genkeypair -keystore "$KEYS/$name.keystore" -storepass android \
               -keypass android -alias "$name" -keyalg RSA -keysize 2048 \
               -validity 1 -dname "CN=$name test"
@@ -52,9 +60,10 @@ jobs:
           SHORTCUTS_KEYSTORE: ${{ secrets.SHORTCUTS_KEYSTORE }}
           BROWSER_KEYSTORE: ${{ secrets.BROWSER_KEYSTORE }}
           TERM_KEYSTORE: ${{ secrets.TERM_KEYSTORE }}
+          PYRUNNER_KEYSTORE: ${{ secrets.PYRUNNER_KEYSTORE }}
         run: |
           umask 077
-          for name in dashboard shortcuts browser term; do
+          for name in dashboard shortcuts browser term pyrunner; do
             secret="${name^^}_KEYSTORE"
             if [[ -z "${!secret}" ]]; then
               echo "::error::Secret $secret is missing"
