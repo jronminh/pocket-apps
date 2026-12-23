@@ -32,6 +32,10 @@ int main(int argc, char **argv)
     if (getsid(0) != getpid() || !isatty(STDIN_FILENO) || !isatty(STDOUT_FILENO))
         return Py_BytesMain(argc, argv);
 
+    // Android apps ignore SIGHUP and programs inherit that. Restore it, so that
+    // programs started by the script end with the terminal when it is stopped.
+    signal(SIGHUP, SIG_DFL);
+
     pid_t child = fork();
     if (child == 0) {
         prctl(PR_SET_PDEATHSIG, SIGKILL);

@@ -5,7 +5,9 @@
     <color name="key_text">#182C3A</color>
     <color name="key_selected">#B7DAEE</color>
     <color name="key_ripple">#24182C3A</color>
+    <bool name="light">true</bool>
     <style name="PyRunner" parent="@android:style/Theme.DeviceDefault.DayNight">
         <item name="android:windowActionModeOverlay">true</item>
+        <item name="android:windowLightStatusBar">@bool/light</item>
     </style>
 </resources>

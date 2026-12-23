@@ -5,4 +5,5 @@
     <color name="key_text">#E1EDF4</color>
     <color name="key_selected">#335972</color>
     <color name="key_ripple">#33E1EDF4</color>
+    <bool name="light">false</bool>
 </resources>

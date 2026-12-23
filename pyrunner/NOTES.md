@@ -34,19 +34,28 @@ Runs a Python script saved on the phone and shows it in a terminal. Labels:
 Open the app, pick a `.py` file, see it run. Appetite: at most two rounds of
 fixes on the phone, then stop and show the owner.
 
-**Paused on 2026-12-23, before the checks were finished.** The code builds and
-starts on the LG G8. No independent review has been completed.
+**State on 2026-12-23.** All five checks passed on the LG G8, with the first
+build and again with a second one that fixes two faults. No independent review yet.
 
 | # | Done check on the LG G8 (Android 14) | Status |
 | --- | --- | --- |
-| 1 | `print()` shows in the terminal with ANSI colour; `input()` receives typed text | part: a coloured traceback was shown [M]. `print()` colour and `input()` not confirmed |
-| 2 | Ctrl+C stops an endless loop with `KeyboardInterrupt` | not run |
-| 3 | The script imports a sibling file and writes `ketqua.txt` beside itself | not confirmed: the phone disconnected during the run |
-| 4 | `urllib` reads an HTTPS page with certificate checking on | not confirmed, same run |
+| 1 | `print()` shows in the terminal with ANSI colour; `input()` receives typed text | pass [M] |
+| 2 | Ctrl+C stops an endless loop with `KeyboardInterrupt` | pass [M], with the ^C key; exit code 130 |
+| 3 | The script imports a sibling file and writes `ketqua.txt` beside itself | pass [M] |
+| 4 | `urllib` reads an HTTPS page with certificate checking on | pass [M]; self-signed, expired and untrusted-root certificates were refused. A wrong host name was not confirmed: badssl.com timed out |
 | 5 | With storage denied, the app does not crash and runs one picked file | pass [M]: it said that it runs a copy, ran it, and showed `ModuleNotFoundError` for the sibling file, as expected |
 
-Still to try: output just before exit is complete (see `python.c`), Run again,
-Stop, Back and Home while a script runs, rotation, light theme.
+Also passed [M] with both builds: all 20,000 lines before exit, down to the last
+one without a newline; Stop; Run again after Stop; Back ends the script. With the
+first build only: Run again while running; Home, rotation and a theme change keep
+the script running. The crash buffer stayed empty.
+
+Faults fixed in the second build, both confirmed on the LG G8 [M]:
+
+- Stop left programs started by the script running (`t5_child.py`). Android apps
+  ignore SIGHUP and child processes inherit that. `python.c` now restores it.
+- The status bar icons were white on the light theme. The theme now sets
+  `windowLightStatusBar`.
 
 ### Continue
 
@@ -54,9 +63,13 @@ Stop, Back and Home while a script runs, rotation, light theme.
    `NDK` as in [docs/building.md](../docs/building.md), and set `PYTHON` to the package.
 2. `KEY=PATH/test.keystore bash pyrunner/build.sh out/pyrunner.apk`. The copy on
    the G8 was signed with a temporary key. With another key, uninstall it first.
+   On ARM64 Debian the second build took 9 to 12 seconds [M], with Debian's `aapt2`
+   and clang 19 and the NDK's headers and libraries. That `aapt2` cannot read the
+   API 35 `android.jar`, so it used API 34.
 3. Copy [test/](test/) to a folder on the phone, one file per `adb push`. A push of
    several files at once left them named `.p`. `t1_all.py` covers checks 1, 3 and 4,
-   `t2_loop.py` check 2 and `t3_err.py` an error exit.
+   `t2_loop.py` check 2, `t3_err.py` an error exit, `t4_flood.py` complete output
+   and `t5_child.py` Stop with a program started by the script.
 4. Have someone other than the author review `python.c`, the activity
    lifecycle and `Script.java`.
 
