@@ -10,6 +10,7 @@ one job, without Gradle, Google Play services or root.
 | [Browser](browser/) | Web links, search and downloads on the system WebView. | 10+ |
 | [Terminal](terminal/) | One terminal session with a shell or a command you choose. | 10+, 64-bit ARM |
 | [PyRunner](pyrunner/) | Runs a Python script saved on the phone in a terminal. | 10+, 64-bit ARM |
+| [LAN Share](lanshare/) | Sends files and texts between phones on the same Wi-Fi or hotspot. | 10+ |
 
 ## Install
 
@@ -25,7 +26,8 @@ Install newer releases over the old ones to keep settings.
 
 - How to use each app: [Dashboard](dashboard/README.md),
   [Hotspot](hotspot/README.md), [Browser](browser/README.md),
-  [Terminal](terminal/README.md), [PyRunner](pyrunner/README.md)
+  [Terminal](terminal/README.md), [PyRunner](pyrunner/README.md),
+  [LAN Share](lanshare/README.md)
 - [Build and sign the APKs](docs/building.md)
 - [What was tested, and on which phones](docs/testing.md)
 

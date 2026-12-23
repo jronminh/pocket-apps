@@ -1,6 +1,6 @@
 # Working on Pocket Apps
 
-- Keep the five apps independently buildable. Use plain Java, Android APIs
+- Keep the six apps independently buildable. Use plain Java, Android APIs
   and platform widgets. Keep English strings in resources and check both themes.
 - Terminal (terminal/, `local.term`) is the exception: it vendors Termux's
   terminal-emulator and terminal-view (Apache 2.0) under terminal/vendor/ and
@@ -12,6 +12,9 @@
   official Android Python and builds a small C program that starts it, with
   Terminal's vendored files for the screen. A script sent by another app must
   never run without the question to the user. See pyrunner/NOTES.md.
+- LAN Share (lanshare/, `local.lanshare`) is found only while it is open and ten
+  minutes after. Phones pair once by comparing a code on both; paired phones then
+  send without a question. Run lanshare/test.sh after changing its network code.
 - Keep the package names, key aliases and version codes compatible with
   installed builds. Increment the version of an app when releasing an update.
   Hotspot lives in hotspot/ and signs with shortcuts.keystore.

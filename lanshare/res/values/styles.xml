@@ -1,0 +1,10 @@
+<resources>
+    <color name="icon">#6A3FA0</color>
+    <color name="accent">#6A3FA0</color>
+    <color name="card">#F1ECF7</color>
+    <bool name="light">true</bool>
+    <style name="LanShare" parent="@android:style/Theme.DeviceDefault.DayNight">
+        <item name="android:colorAccent">@color/accent</item>
+        <item name="android:windowLightStatusBar">@bool/light</item>
+    </style>
+</resources>

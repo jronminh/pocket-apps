@@ -1,0 +1,5 @@
+<resources>
+    <color name="accent">#CDB4EE</color>
+    <color name="card">#2B2533</color>
+    <bool name="light">false</bool>
+</resources>

@@ -1,4 +1,4 @@
-"""Check the five built APKs against their manifests without using adb.
+"""Check the six built APKs against their manifests without using adb.
 
 With --signers, also require the release certificates listed in signers.txt.
 """
@@ -13,7 +13,8 @@ import zipfile
 ROOT = Path(__file__).resolve().parents[1]
 ANDROID = "{http://schemas.android.com/apk/res/android}"
 PACKAGES = {"dashboard": "local.dashboard", "hotspot": "local.shortcuts", "browser": "local.browser",
-            "terminal": "local.term", "pyrunner": "local.pyrunner"}
+            "terminal": "local.term", "pyrunner": "local.pyrunner",
+            "lanshare": "local.lanshare"}
 
 
 def release_signers():

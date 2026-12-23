@@ -108,6 +108,22 @@ changed the reported user agent and holding a link opened it in another tab.
 External sharing, other browser choosers and HTTPS indicators were not
 verified in this pass.
 
+### LAN Share 3, 2026-12-23
+
+Tested on an LG G820N (Android 14, LineageOS 21, dark). The other side was the same
+network code run by a test program on a computer, not the app on a second phone.
+
+- Pairing while the app was hidden showed a notification with the code. After Codes
+  match, a 20 MB file arrived with the same SHA-256. The next one came without a question.
+- The phone sent a text to the paired side. A new key with the name of a paired phone
+  showed the warning, and Cancel refused it. Forget emptied the list.
+- With version 2 the phone was still found 20 seconds after opening Settings, and no
+  longer after its task was removed. With version 1 transfers went on after leaving the
+  app, turning the screen off and removing the task.
+
+No crash entries were found. The app on both ends, the light theme, Stop, the ten minute
+limit, Search every address and a receiver with the screen off were not exercised.
+
 ## Repeat on an approved test phone
 
 1. List devices and select the intended phone. Record its original theme,

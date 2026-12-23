@@ -27,12 +27,13 @@ curl -fL -o "$PYTHON" "https://www.python.org/ftp/python/3.14.11/$(basename "$PY
 
 **For an update**, point `KEYS` at the original directory containing
 `dashboard.keystore`, `shortcuts.keystore`, `browser.keystore`,
-`term.keystore` and `pyrunner.keystore`.
+`term.keystore`, `pyrunner.keystore` and `lanshare.keystore`.
 Hotspot keeps its original package, alias and key filename.
 
 ```sh
 bash build.sh
 python3 tools/check.py
+bash lanshare/test.sh
 ```
 
 **For a first personal build**, run the individual commands below once.
@@ -46,9 +47,10 @@ KEY="$KEYS/shortcuts.keystore" bash hotspot/build.sh out/hotspot.apk
 KEY="$KEYS/browser.keystore" bash browser/build.sh out/browser.apk
 KEY="$KEYS/term.keystore" bash terminal/build.sh out/terminal.apk
 KEY="$KEYS/pyrunner.keystore" bash pyrunner/build.sh out/pyrunner.apk
+KEY="$KEYS/lanshare.keystore" bash lanshare/build.sh out/lanshare.apk
 ```
 
-Subsequent builds can use the root script, which checks for all five keys
+Subsequent builds can use the root script, which checks for all six keys
 before building. The APKs in `out/` are for direct installation.
 The build and check commands do not access a phone.
 
@@ -59,7 +61,8 @@ every push with throwaway keys. Pushing a date tag such as `2026.12.23` signs
 with the original keys, compares them with [signers.txt](../tools/signers.txt)
 and publishes a release. It reads each keystore, encoded as base64, from the
 repository secrets `DASHBOARD_KEYSTORE`, `SHORTCUTS_KEYSTORE`,
-`BROWSER_KEYSTORE`, `TERM_KEYSTORE` and `PYRUNNER_KEYSTORE`, and stops if one is missing.
+`BROWSER_KEYSTORE`, `TERM_KEYSTORE`, `PYRUNNER_KEYSTORE`
+and `LANSHARE_KEYSTORE`, and stops if one is missing.
 
 ## Install and test
 
@@ -73,6 +76,7 @@ adb -s "$DEVICE" install -r out/hotspot.apk
 adb -s "$DEVICE" install -r out/browser.apk
 adb -s "$DEVICE" install -r out/terminal.apk
 adb -s "$DEVICE" install -r out/pyrunner.apk
+adb -s "$DEVICE" install -r out/lanshare.apk
 ```
 
 See [device checks](testing.md) for the test scope, known limits and
