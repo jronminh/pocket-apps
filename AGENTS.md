@@ -15,6 +15,7 @@
 - LAN Share (lanshare/, `local.lanshare`) is found only while it is open and ten
   minutes after. Phones pair once by comparing a code on both; paired phones then
   send without a question. Run lanshare/test.sh after changing its network code.
+- poc/ holds experiments. Keep them out of build.sh, tools/check.py and releases.
 - Keep the package names, key aliases and version codes compatible with
   installed builds. Increment the version of an app when releasing an update.
   Hotspot lives in hotspot/ and signs with shortcuts.keystore.
