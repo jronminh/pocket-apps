@@ -8,6 +8,8 @@
     <color name="key_ripple">#24182C3A</color>
     <bool name="light">true</bool>
     <style name="PyRunner" parent="@android:style/Theme.DeviceDefault.DayNight">
+        <!-- Android 15 would draw the screen behind the system bars. This keeps it between them. -->
+        <item name="android:windowOptOutEdgeToEdgeEnforcement">true</item>
         <item name="android:windowActionModeOverlay">true</item>
         <item name="android:windowLightStatusBar">@bool/light</item>
     </style>

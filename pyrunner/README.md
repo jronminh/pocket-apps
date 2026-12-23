@@ -7,7 +7,7 @@ Package `local.pyrunner`, Android 10 or later, 64-bit ARM phones only.
   screen and under **Recent scripts** in the menu. A file manager can also open
   a script in PyRunner, which then asks before it runs.
 - The script runs in its own folder, so it can import the files next to it and
-  write new ones there. This needs the storage permission. Without it, PyRunner
+  write new ones there. This needs All files access, or the storage permission on Android 10. Without it, PyRunner
   runs a copy that cannot see the other files.
 - **^C** interrupts the script. **Stop** in the menu or Back ends it and keeps its
   output on the screen. **Run again** or Enter starts it again after it has ended.

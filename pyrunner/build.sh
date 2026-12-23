@@ -1,6 +1,6 @@
 #!/bin/bash
 # TOOLS=DIR KEY=KEYSTORE NDK=NDKDIR PYTHON=PACKAGE build.sh OUT.apk
-# TOOLS holds aapt2, d8.jar and android.jar. PYTHON is the Android package from
+# TOOLS holds aapt2, d8.jar, android.jar and apksigner.jar. PYTHON is the Android package from
 # https://www.python.org/ftp/python/3.14.11/python-3.14.11-aarch64-linux-android.tar.gz
 # Keep the key for future updates.
 set -euo pipefail
@@ -84,11 +84,4 @@ with zipfile.ZipFile(work / "app.apk", "a", zipfile.ZIP_DEFLATED) as apk:
     apk.write(python_license, "META-INF/PYTHON-LICENSE.txt")
 PY
 
-if [ ! -e "$KEY" ]; then
-    (umask 077
-     keytool -genkeypair -keystore "$KEY" -storepass android -keypass android -alias pyrunner \
-         -keyalg RSA -keysize 2048 -validity 10000 -dname CN=pyrunner)
-fi
-jarsigner -keystore "$KEY" -storepass android "$W/app.apk" pyrunner > /dev/null
-cp "$W/app.apk" "$OUT"
-echo "built $OUT ($(wc -c < "$OUT") bytes)"
+KEY=$KEY TOOLS=$TOOLS bash ../tools/sign.sh "$W/app.apk" pyrunner "$OUT"

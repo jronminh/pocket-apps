@@ -108,8 +108,19 @@ script that runs for a long time with the screen off.
 
 `tools/check.py` needs Google's `aapt2`. Debian's prints `sdkVersion`, not `minSdkVersion`.
 
+## Version 4 (owner, 2026-12-23)
+
+| Choice | Why |
+| --- | --- |
+| targetSdk 35, minSdk 29 | Play Protect warns about apps more than two versions behind the phone |
+| All files access on Android 11 and later, asked once with a choice to run a copy | From targetSdk 30 the old storage permission does not cover `.py` files [R], and the owner wants scripts to run in place |
+| Service type `specialUse`; the question about notifications at the first start | Needed from targetSdk 34 and 33 [R] |
+
+Checked on the LG G8 with a copy under another package name and the native files of version 3 [M]: a script
+opened from another app, the question about files, running a copy, `ssl`, `sqlite3`, a child program,
+`input()` and the end of the service. `socket.if_nameindex()` now fails with `Permission denied`.
+**Not checked yet: running in place with All files access.**
+
 ## Not included
 
 - pip and other modules (owner).
-- A prompt for the notification permission. On Android 13 or later the
-  notification stays hidden until it is allowed in the system settings.

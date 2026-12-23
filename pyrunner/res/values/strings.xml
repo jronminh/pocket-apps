@@ -32,4 +32,8 @@
     <string name="down_key">Down arrow</string>
     <string name="up_key">Up arrow</string>
     <string name="right_key">Right arrow</string>
+    <string name="files_title">Let scripts use your files?</string>
+    <string name="files_message">To run a script in its own folder, with the files next to it, PyRunner needs All files access. Scripts can then read and change every file in shared storage. Without it, PyRunner runs a copy.</string>
+    <string name="files_settings">Open settings</string>
+    <string name="files_copy">Run a copy</string>
 </resources>

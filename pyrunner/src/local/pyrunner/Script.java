@@ -6,6 +6,7 @@ import android.content.Context;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Environment;
 import android.os.ParcelFileDescriptor;
 import android.provider.DocumentsContract;
@@ -39,9 +40,16 @@ final class Script {
         this.copy = copy;
     }
 
+    /** True if scripts can use the files next to them. */
+    static boolean hasStorage(Context context) {
+        if (Build.VERSION.SDK_INT >= 30) return Environment.isExternalStorageManager();
+        return context.checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
+                && context.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED;
+    }
+
     /** Reads the document. Not for the main thread. */
     static Script open(Context context, Uri uri) throws IOException {
-        if (context.checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED) {
+        if (hasStorage(context)) {
             File original = locate(context, uri);
             if (original != null && sameFile(context, uri, original)) return new Script(original, false);
         }

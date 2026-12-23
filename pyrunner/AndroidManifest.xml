@@ -1,16 +1,24 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="local.pyrunner" android:versionCode="3" android:versionName="3">
-    <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="29" />
-    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
-    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
+    package="local.pyrunner" android:versionCode="4" android:versionName="4">
+    <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="35" />
+    <!-- Scripts run in place and use the files next to them. Android 10, then Android 11 and later. -->
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="29" />
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />
+    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Python is started as a program, so it must be a file of its own. -->
     <application android:label="@string/app_name" android:icon="@mipmap/pyrunner"
         android:theme="@style/PyRunner" android:allowBackup="false" android:extractNativeLibs="true"
         android:requestLegacyExternalStorage="true">
-        <service android:name=".RunService" android:exported="false" />
+        <!-- No other type fits, and this one has no time limit. -->
+        <service android:name=".RunService" android:exported="false" android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Keeps the script that the user started running" />
+        </service>
         <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask"
             android:windowSoftInputMode="adjustResize|stateAlwaysHidden"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden">

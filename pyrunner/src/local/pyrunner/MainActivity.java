@@ -8,11 +8,13 @@ import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
-import android.content.pm.PackageManager;
+import android.content.SharedPreferences;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.provider.Settings;
 import android.text.SpannableStringBuilder;
 import android.text.Spanned;
 import android.text.style.RelativeSizeSpan;
@@ -56,6 +58,9 @@ public final class MainActivity extends Activity implements TerminalClient {
     private static final int RECENT = 5;
     private static final int EXIT = 6;
     private static final int PICK = 1;
+    private static final int FILES = 2;
+    private static final int NOTIFY = 2;
+    private static final String FILES_ASKED = "files_asked", NOTIFY_ASKED = "notify_asked";
     private static final int STORAGE = 1;
     private static final String[] STORAGE_PERMISSIONS = {
             Manifest.permission.READ_EXTERNAL_STORAGE, Manifest.permission.WRITE_EXTERNAL_STORAGE};
@@ -154,6 +159,11 @@ public final class MainActivity extends Activity implements TerminalClient {
         showFailure();
         if (state == null) receive(getIntent());
         showOffer();
+        SharedPreferences asked = getPreferences(MODE_PRIVATE);
+        if (Build.VERSION.SDK_INT >= 33 && !asked.getBoolean(NOTIFY_ASKED, false)) {
+            asked.edit().putBoolean(NOTIFY_ASKED, true).apply();
+            requestPermissions(new String[] {Manifest.permission.POST_NOTIFICATIONS}, NOTIFY);
+        }
     }
 
     @Override
@@ -216,6 +226,7 @@ public final class MainActivity extends Activity implements TerminalClient {
     @Override
     protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
+        if (request == FILES && pending != null) openPending();
         if (request != PICK || result != RESULT_OK || data == null || data.getData() == null) return;
         open(data.getData(), false);
     }
@@ -223,12 +234,36 @@ public final class MainActivity extends Activity implements TerminalClient {
     private void open(Uri uri, boolean fromOffer) {
         pending = uri;
         pendingOffered = fromOffer;
-        if (checkSelfPermission(STORAGE_PERMISSIONS[0]) == PackageManager.PERMISSION_GRANTED
-                && checkSelfPermission(STORAGE_PERMISSIONS[1]) == PackageManager.PERMISSION_GRANTED) {
+        if (Script.hasStorage(this)) openPending();
+        else if (Build.VERSION.SDK_INT < 30) requestPermissions(STORAGE_PERMISSIONS, STORAGE);
+        else askForAllFiles();
+    }
+
+    /** Android 11 and later allow this only in the system settings. Asked once: without it a copy runs. */
+    private void askForAllFiles() {
+        SharedPreferences asked = getPreferences(MODE_PRIVATE);
+        if (asked.getBoolean(FILES_ASKED, false)) {
             openPending();
-        } else {
-            requestPermissions(STORAGE_PERMISSIONS, STORAGE);
+            return;
         }
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.files_title)
+                .setMessage(R.string.files_message)
+                .setPositiveButton(R.string.files_settings, (dialog, which) -> {
+                    asked.edit().putBoolean(FILES_ASKED, true).apply();
+                    try {
+                        startActivityForResult(new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                                Uri.fromParts("package", getPackageName(), null)), FILES);
+                    } catch (ActivityNotFoundException error) {
+                        openPending();
+                    }
+                })
+                .setNegativeButton(R.string.files_copy, (dialog, which) -> {
+                    asked.edit().putBoolean(FILES_ASKED, true).apply();
+                    openPending();
+                })
+                .setOnCancelListener(dialog -> pending = null)
+                .show();
     }
 
     @Override
