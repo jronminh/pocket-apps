@@ -17,7 +17,7 @@ The build and install steps below do not cover it yet. See its
 ## Use
 
 Open Dashboard like any other app. To use it as Home, choose it under
-Settings ? Apps ? Default apps ? Home app. Keep the system launcher installed.
+Settings → Apps → Default apps → Home app. Keep the system launcher installed.
 On the Galaxy S10e it still provides Recents.
 
 - Tap **Add** to assign an app. Hold a card to change it. **All apps** opens

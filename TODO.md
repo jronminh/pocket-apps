@@ -47,6 +47,19 @@ edits. These two cases were identified by code review and remain untested.
   Exit and closing the last tab. Preserve pins, settings and downloaded
   files. Keep tabs session-only in both modes.
 
+## Before v7 — Android compatibility and signing
+
+- [ ] Investigate the Play Protect warning reported during installation on
+  the Galaxy S23 FE (Android 16, API 36). Browser v6 targets API 29 and
+  its v1 signature verified. The reported wording matches Google's
+  [older Android version warning](https://developers.google.com/android/play-protect/warning-dev-guidance).
+- [ ] Evaluate raising targetSdk to 35 while keeping minSdk 29 and
+  compileSdk 35. Use apksigner with the existing Browser key and verify
+  v2/v3 signatures. Update the host signature check accordingly.
+- [ ] Test in-place upgrades from v6, including Android 10 support. Check
+  edge-to-edge layout, system bars, keyboard, Back and downloads. With
+  approval, repeat the S23 FE install and record whether the warning recurs.
+
 ## v7 — Site information and connections
 
 - [ ] **Site information.** Open from the address bar. Compare HTTP and
@@ -70,6 +83,30 @@ edits. These two cases were identified by code review and remain untested.
 
 ## Candidates for later review
 
-Consider advanced controls for JavaScript, images, cookies, mixed content,
-Safe Browsing, HTTPS-only mode with LAN access, and per-site data management.
-Check WebView support and permission needs before scheduling any of them.
+Keep everyday browsing simple. Put technical details behind Site information
+and optional controls in Settings. These ideas are outside the agreed v7 scope.
+
+### Already available in v6
+
+JavaScript and third-party cookie controls, desktop mode, full URL display,
+automatic clearing on exit and the installed WebView version.
+
+### Optional web controls and inspection
+
+- View page source and inspect the current User-Agent.
+- Toggle image loading and adjust text scaling.
+- Review HTTPS-only mode with LAN access, mixed content and Safe Browsing.
+- Inspect and clear individual sites' data and manage per-site permissions.
+- Support client certificates for mutual TLS (mTLS).
+
+### Possible additions to Site information
+
+- HTTP status, response headers, content type and character encoding.
+- Server IP address, negotiated TLS version and cipher suite.
+- Page load time and bytes transferred for page resources.
+
+Prefer data WebView exposes for the actual page load. Verify each field
+against a controlled page and check Android version and permission needs
+before scheduling it. Flag gaps such as errors-only visibility or incomplete
+resource totals. Skip fields that would require a separate network stack
+or a second request unless the owner explicitly expands the scope.

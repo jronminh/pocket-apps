@@ -10,7 +10,7 @@ to the builds actually exercised on each phone.
 | Galaxy S10e, Android 12 | Dashboard 17 | Both themes, enlarged space around the rings, both quota dialogs and an empty crash buffer. |
 | Galaxy S10e, Android 12 | Hotspot 3 | The English launcher entry opened the tethering page. |
 | Galaxy S10e, Android 12 | Browser 3 | A launcher intent opened Browser and the browser role remained assigned. Search, navigation and an APK download were tested on an earlier build. |
-| Xperia XZ1 Compact, Android 14 | Dashboard 15 | Both themes fit 720 ? 1280. The fallback All apps icon, picker and launching Files worked. |
+| Xperia XZ1 Compact, Android 14 | Dashboard 15 | Both themes fit 720 × 1280. The fallback All apps icon, picker and launching Files worked. |
 | Galaxy S21 FE, Android 15 | Dashboard 15 | Both themes, picker, Files and Usage access worked. Month and Today matched the system totals to two decimal places. |
 
 Both secondary phones lacked a SIM during the test. Live tethered speed and
@@ -18,6 +18,12 @@ default Home behavior remain unverified there. Dashboard 17 has only been
 tested on the S10e. Battery savings have not been measured.
 
 ### Browser 6, 2026-12-20
+
+The Find in page symbol fix (54,018 bytes) passed host checks and was
+installed on the Galaxy S21 FE (light) and Xperia XZ1 Compact (dark).
+Earlier v6 builds had corrupted button labels. The buttons now read ↑, ↓
+and ×. On a local page with three matches, ↓ moved from 1/3 to 2/3, ↑ moved
+back and × closed the bar. No Browser crash entries were found.
 
 The zero-tab revision (54,033 bytes) passed host checks and was installed
 on all three test phones below. The homepage initially hid the tab button.
