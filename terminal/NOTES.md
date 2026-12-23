@@ -127,7 +127,6 @@ install with `adb -s "$DEVICE" install -r out/terminal.apk`, then do 1–5 by ha
 
 ## Still rough
 
-- Not in the root `build.sh`, `tools/check.py` or `README.md` yet.
 - Notification permission: on the G8 (Android 14, targetSdk 29)
   `POST_NOTIFICATIONS` stayed `granted=false` and no prompt appeared, even
   after the channel is created from the activity. The foreground service still

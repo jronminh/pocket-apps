@@ -1,4 +1,7 @@
-"""Check the three built APKs against their manifests without using adb."""
+"""Check the four built APKs against their manifests without using adb.
+
+With --signers, also require the release certificates listed in signers.txt.
+"""
 import os
 from pathlib import Path
 import re
@@ -9,10 +12,16 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 ANDROID = "{http://schemas.android.com/apk/res/android}"
-PACKAGES = {"dashboard": "local.dashboard", "hotspot": "local.shortcuts", "browser": "local.browser"}
+PACKAGES = {"dashboard": "local.dashboard", "hotspot": "local.shortcuts", "browser": "local.browser",
+            "terminal": "local.term"}
 
 
-def check(name, package, aapt2):
+def release_signers():
+    lines = (ROOT / "tools" / "signers.txt").read_text().splitlines()
+    return dict(line.split() for line in lines if line and not line.startswith("#"))
+
+
+def check(name, package, aapt2, signers):
     manifest = ET.parse(ROOT / name / "AndroidManifest.xml").getroot()
     apk = ROOT / "out" / (name + ".apk")
     with zipfile.ZipFile(apk) as archive:
@@ -38,16 +47,22 @@ def check(name, package, aapt2):
                             stdout=subprocess.PIPE, text=True, check=True)
     if "jar verified." not in result.stdout or "unsigned entries" in result.stdout:
         raise ValueError("missing or incomplete JAR signature")
+    if signers is not None:
+        cert = subprocess.check_output(["keytool", "-J-Duser.language=en", "-printcert",
+                                        "-jarfile", apk], text=True)
+        if re.findall(r"SHA256: ([0-9A-F:]+)", cert) != [signers[name]]:
+            raise ValueError("not signed with the release key")
     print(f"ok   {package} v{fields['versionCode=']} ({apk.stat().st_size} bytes)")
 
 
 def main():
     if not os.environ.get("TOOLS"):
         sys.exit("Set TOOLS as described in README.md")
+    signers = release_signers() if "--signers" in sys.argv[1:] else None
     failures = 0
     for name, package in PACKAGES.items():
         try:
-            check(name, package, Path(os.environ["TOOLS"]) / "aapt2")
+            check(name, package, Path(os.environ["TOOLS"]) / "aapt2", signers)
         except (OSError, subprocess.CalledProcessError, ValueError, KeyError,
                 ET.ParseError, zipfile.BadZipFile) as error:
             print(f"FAIL {name}: {error}")
