@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="@color/surface" android:clickable="true" android:focusableInTouchMode="true" android:fillViewport="true">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical" android:paddingHorizontal="24dp" android:paddingVertical="32dp">
+        <TextView android:id="@+id/error_title"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:textColor="@color/text" android:textSize="26sp" android:fontFamily="sans-serif-light"
+            android:accessibilityHeading="true" android:accessibilityLiveRegion="polite" />
+        <TextView android:id="@+id/error_url"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="4dp" android:maxLines="2" android:ellipsize="end"
+            android:textColor="@color/text_dim" android:textSize="14sp" />
+        <View android:layout_width="match_parent" android:layout_height="1dp"
+            android:layout_marginVertical="16dp" android:background="@color/field" />
+        <TextView android:id="@+id/error_hints"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:lineSpacingExtra="4dp" android:textColor="@color/text" android:textSize="16sp" />
+        <Button android:id="@+id/error_retry"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="24dp" android:minHeight="48dp" android:textAllCaps="false"
+            android:backgroundTint="@color/accent" android:textColor="@color/surface"
+            android:textSize="16sp" android:text="@string/error_retry" />
+    </LinearLayout>
+</ScrollView>

@@ -73,10 +73,11 @@ final class Actions {
     static void show(Browser b, WebView web) {
         ListPopupWindow popup = b.popup(b.findViewById(R.id.menu));
         Items menu = new Items(b, popup);
-        String url = web == null ? null : web.getUrl();
+        // An error page offers no page actions: the WebView below may hold another page.
+        String url = web == null || PageState.of(web).failed != null ? null : web.getUrl();
         if (web != null) {
             View icons = b.getLayoutInflater().inflate(R.layout.action_icons, null);
-            icon(icons, R.id.back, web.canGoBack(), popup, () -> { b.focusPage(); web.goBack(); });
+            icon(icons, R.id.back, b.canGoBack(), popup, () -> { b.focusPage(); b.goBack(); });
             icon(icons, R.id.forward, web.canGoForward(), popup, () -> { b.focusPage(); web.goForward(); });
             b.bindReload(icons.findViewById(R.id.reload));
             menu.rows.add(icons);
@@ -169,9 +170,9 @@ final class Actions {
         row.addView(query, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
         TextView count = new TextView(b);
         row.addView(count);
-        Button previous = button(row, "Ã¢â€ â€˜", R.string.previous_match);
-        Button next = button(row, "Ã¢â€ â€œ", R.string.next_match);
-        button(row, "Ãƒâ€”", android.R.string.cancel).setOnClickListener(v -> dialog.dismiss());
+        Button previous = button(row, "↑", R.string.previous_match);
+        Button next = button(row, "↓", R.string.next_match);
+        button(row, "×", android.R.string.cancel).setOnClickListener(v -> dialog.dismiss());
         previous.setOnClickListener(v -> web.findNext(false));
         next.setOnClickListener(v -> web.findNext(true));
         web.setFindListener((index, total, done) -> {

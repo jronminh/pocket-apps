@@ -39,6 +39,8 @@
     <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
         <FrameLayout android:id="@+id/pages"
             android:layout_width="match_parent" android:layout_height="match_parent" />
+        <include layout="@layout/error" android:id="@+id/error" android:visibility="gone"
+            android:layout_width="match_parent" android:layout_height="match_parent" />
         <ProgressBar android:id="@+id/progress" style="?android:attr/progressBarStyleHorizontal"
             android:layout_width="match_parent" android:layout_height="2dp"
             android:minHeight="0dp" android:max="100" android:visibility="invisible"

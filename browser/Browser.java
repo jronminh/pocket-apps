@@ -22,7 +22,9 @@ import android.webkit.MimeTypeMap;
 import android.webkit.SslErrorHandler;
 import android.webkit.URLUtil;
 import android.webkit.WebChromeClient;
+import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebStorage;
 import android.webkit.WebView;
@@ -45,6 +47,7 @@ public class Browser extends Activity {
     private int theme;
     private Home home;
     private View toolbar;
+    private View error;
     private static final String APK = "application/vnd.android.package-archive";
 
     private final ArrayList<WebView> tabs = new ArrayList<>();
@@ -84,11 +87,13 @@ public class Browser extends Activity {
         home = new Home(this);
         pages.addView(home.view());
         count = findViewById(R.id.tabs);
+        error = findViewById(R.id.error);
+        findViewById(R.id.error_retry).setOnClickListener(v -> reloadPage());
 
         address = findViewById(R.id.address);
         share = findViewById(R.id.share);
         share.setOnClickListener(v -> {
-            String url = web.getUrl();
+            String url = address(web);
             if (URLUtil.isNetworkUrl(url)) Actions.share(this, url);
         });
         progress = findViewById(R.id.progress);
@@ -100,7 +105,7 @@ public class Browser extends Activity {
         });
         address.setOnFocusChangeListener((v, focused) -> {
             if (web == null) return;
-            displayUrl(web.getUrl());
+            displayUrl(address(web));
             if (focused) address.selectAll();
         });
         count.setOnClickListener(v -> showTabs());
@@ -115,6 +120,7 @@ public class Browser extends Activity {
                 tabs.add(page);
                 pages.addView(page);
                 if (!saved.isEmpty()) page.restoreState(saved);
+                PageState.of(page).restore(saved);
                 if (tabs.size() - 1 != previous.active) page.onPause();
             }
             ready = true;
@@ -146,6 +152,7 @@ public class Browser extends Activity {
         for (WebView page : tabs) {
             Bundle saved = new Bundle();
             page.saveState(saved);
+            PageState.of(page).save(saved);
             session.pages.add(saved);
         }
         return session;
@@ -201,7 +208,7 @@ public class Browser extends Activity {
             recreate();
         } else {
             for (WebView page : tabs) applyPreferences(page);
-            if (web != null && !address.hasFocus()) displayUrl(web.getUrl());
+            if (web != null && !address.hasFocus()) displayUrl(address(web));
         }
     }
 
@@ -212,6 +219,7 @@ public class Browser extends Activity {
 
     private WebView createPage() {
         WebView page = new WebView(this);
+        page.setTag(new PageState());
         page.setVisibility(View.INVISIBLE);
         page.setOnLongClickListener(v -> Actions.longPress(this, page));
         WebSettings s = page.getSettings();
@@ -277,7 +285,7 @@ public class Browser extends Activity {
         String label = getString(busy ? R.string.stop : R.string.reload);
         reload.setContentDescription(label);
         reload.setTooltipText(label);
-        reload.setEnabled(busy || web.getUrl() != null);
+        reload.setEnabled(busy || address(web) != null);
         reload.setAlpha(reload.isEnabled() ? 1f : 0.35f);
     }
 
@@ -290,8 +298,61 @@ public class Browser extends Activity {
             if (progress.getVisibility() == View.VISIBLE) {
                 web.stopLoading();
                 loading(100);
-            } else web.reload();
+                PageState state = PageState.of(web);
+                if (!state.waiting) return;
+                // Keep a page that is already there. A new tab has nothing to fall back on.
+                state.waiting = false;
+                if (state.current == null) state.stopped();
+                showError();
+                displayUrl(address(web));
+            } else reloadPage();
         });
+    }
+
+    private static String address(WebView page) {
+        return PageState.of(page).url(page);
+    }
+
+    /** Covers the active page with its error, if it has one. */
+    private void showError() {
+        PageState state = web == null ? null : PageState.of(web);
+        boolean failed = state != null && state.failed != null;
+        if (failed) {
+            state.draw(error);
+            toolbar.setVisibility(View.VISIBLE);
+        }
+        error.setVisibility(failed ? View.VISIBLE : View.GONE);
+        // Also keeps WebView's own error text away from screen readers.
+        if (web != null) web.setVisibility(failed ? View.INVISIBLE : View.VISIBLE);
+    }
+
+    private void failed(WebView page) {
+        if (page != web) return;
+        showError();
+        if (!address.hasFocus()) displayUrl(address(page));
+    }
+
+    /** The error stays up until the retry gets an answer. */
+    private void reloadPage() {
+        PageState state = PageState.of(web);
+        if (state.failed != null && !state.inHistory) web.loadUrl(state.failed);
+        else web.reload();
+    }
+
+    boolean canGoBack() {
+        return PageState.of(web).covers() || web.canGoBack();
+    }
+
+    void goBack() {
+        PageState state = PageState.of(web);
+        if (!state.covers()) {
+            web.goBack();
+            return;
+        }
+        web.stopLoading();
+        state.loaded(state.current);
+        showError();
+        displayUrl(address(web));
     }
 
     private void displayUrl(String url) {
@@ -302,7 +363,8 @@ public class Browser extends Activity {
         int icon = 0;
         if (host != null) {
             if (uri.getPort() >= 0) host += ":" + uri.getPort();
-            icon = URLUtil.isHttpsUrl(url) && url.equals(web.getUrl()) && web.getCertificate() != null
+            icon = URLUtil.isHttpsUrl(url) && PageState.of(web).failed == null
+                    && url.equals(PageState.of(web).current) && web.getCertificate() != null
                     ? R.drawable.lock : R.drawable.info;
         }
         address.setCompoundDrawablesRelativeWithIntrinsicBounds(icon, 0, 0, 0);
@@ -335,6 +397,7 @@ public class Browser extends Activity {
             pausePage();
             web = null;
         }
+        showError();
         toolbar.setVisibility(View.VISIBLE);
         home.view().setVisibility(View.VISIBLE);
         displayUrl(null);
@@ -362,10 +425,10 @@ public class Browser extends Activity {
         }
         toolbar.setVisibility(View.VISIBLE);
         home.view().setVisibility(View.GONE);
-        web.setVisibility(View.VISIBLE);
+        showError();
         updateCount();
         focusPage();
-        displayUrl(web.getUrl());
+        displayUrl(address(web));
         loading(web.getProgress());
     }
 
@@ -376,7 +439,7 @@ public class Browser extends Activity {
     }
 
     void focusPage() {
-        web.requestFocus();
+        (error.getVisibility() == View.VISIBLE ? error : web).requestFocus();
         getSystemService(InputMethodManager.class).hideSoftInputFromWindow(web.getWindowToken(), 0);
     }
 
@@ -413,7 +476,7 @@ public class Browser extends Activity {
                 View row = recycled != null ? recycled : getLayoutInflater().inflate(R.layout.tab, parent, false);
                 WebView page = getItem(position);
                 String title = page.getTitle();
-                if (title == null || title.isEmpty()) title = page.getUrl();
+                if (title == null || title.isEmpty() || PageState.of(page).failed != null) title = address(page);
                 if (title == null) title = getString(R.string.new_tab);
                 ((TextView) row.findViewById(R.id.title)).setText(title);
                 row.setBackgroundColor(getColor(page == web ? R.color.field : R.color.surface));
@@ -457,7 +520,7 @@ public class Browser extends Activity {
             if (returnTab == null) exitSession();
             else showTab(returnTab);
         } else if (address.hasFocus()) focusPage();
-        else if (web.canGoBack()) web.goBack();
+        else if (canGoBack()) goBack();
         else if (tabs.size() == 1) exitSession();
         else closeTab(web);
     }
@@ -534,6 +597,7 @@ public class Browser extends Activity {
         toolbar.setVisibility(View.VISIBLE);
         focusPage();
         displayUrl(url);
+        PageState.of(web).request(url);
         web.loadUrl(url);
     }
 
@@ -593,31 +657,60 @@ public class Browser extends Activity {
     private class Pages extends WebViewClient {
         @Override
         public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
-            if (URLUtil.isNetworkUrl(request.getUrl().toString())) return false;
+            if (URLUtil.isNetworkUrl(request.getUrl().toString())) {
+                // Redirects do not reach shouldInterceptRequest.
+                if (request.isForMainFrame()) PageState.of(view).request(request.getUrl().toString());
+                return false;
+            }
             if (request.isForMainFrame()) toast(R.string.unsupported);
             return true;
         }
 
         @Override
+        public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+            if (request.isForMainFrame()) ((PageState) view.getTag()).request(request.getUrl().toString());
+            return null;
+        }
+
+        /** WebView calls this once the server answers, or for its own error page. */
+        @Override
         public void onPageStarted(WebView view, String url, Bitmap icon) {
+            PageState.of(view).loaded(url);
+            if (view == web) showError();
             if (view == web) toolbar.setVisibility(View.VISIBLE);
             if (view == web && !address.hasFocus()) displayUrl(url);
         }
 
         @Override
         public void doUpdateVisitedHistory(WebView view, String url, boolean reload) {
+            PageState state = PageState.of(view);
+            if (state.failed == null) state.current = url;
             if (view == web && !address.hasFocus()) displayUrl(url);
         }
 
         @Override
         public void onPageFinished(WebView view, String url) {
-            if (view == web && !address.hasFocus()) displayUrl(view.getUrl());
+            if (view == web && !address.hasFocus()) displayUrl(address(view));
+        }
+
+        @Override
+        public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
+            String description = String.valueOf(error.getDescription());
+            if (!request.isForMainFrame() || description.contains("ERR_ABORTED")) return;
+            PageState.of(view).network(request.getUrl().toString(), error.getErrorCode(), description);
+            failed(view);
         }
 
         @Override
         public void onReceivedSslError(WebView view, SslErrorHandler handler, SslError error) {
             handler.cancel();
-            toast(R.string.bad_certificate);
+            // WebView does not say whether this is the page itself or something inside it.
+            PageState state = PageState.of(view);
+            String host = Uri.parse(error.getUrl()).getHost();
+            if (state.waiting && host != null && host.equalsIgnoreCase(Uri.parse(state.target).getHost())) {
+                state.certificate(error.getUrl(), error.getPrimaryError());
+                failed(view);
+            } else toast(R.string.bad_certificate);
         }
     }
 }

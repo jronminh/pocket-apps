@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Error pages follow the layout of Firefox Focus. Hints: one bullet per line, %1$s is the host. -->
+<resources>
+    <string name="error_retry">Try again</string>
+    <string name="error_stopped">Loading stopped</string>
+    <string name="error_stopped_hints">You stopped this page before %1$s answered.</string>
+    <string name="error_offline">No internet connection</string>
+    <string name="error_offline_hints">Check mobile data, Wi-Fi and airplane mode.</string>
+    <string name="error_host">Site not found</string>
+    <string name="error_host_hints">No server was found for %1$s.\nCheck the address for typing mistakes.\nIf other sites fail too, check your connection.</string>
+    <string name="error_connect">Unable to connect</string>
+    <string name="error_interrupted">The connection was interrupted</string>
+    <string name="error_timeout">The site took too long to answer</string>
+    <string name="error_connect_hints">%1$s may be down or busy. Try again in a moment.\nFor a device on your own network, check that it is on and the address is right.\nIf other sites fail too, check your connection.</string>
+    <string name="error_redirect">Too many redirects</string>
+    <string name="error_redirect_hints">%1$s keeps sending the browser to another address.\nClearing browsing data in Settings may help.</string>
+    <string name="error_generic">Cannot open this page</string>
+    <string name="error_generic_hints">Something went wrong while loading %1$s.\nError: %2$s</string>
+    <string name="error_secure">Secure connection failed</string>
+    <string name="error_handshake_hints">Browser and %1$s could not agree on a secure connection.\nThe problem is usually on the site\'s side.</string>
+    <string name="error_cert_date">The certificate of %1$s has expired or is not valid yet.\nCheck that the date and time on this phone are right.\nThe page was blocked to protect your data.</string>
+    <string name="error_cert_host">The certificate belongs to a different site, not %1$s.\nSomeone may be imitating this site.\nThe page was blocked to protect your data.</string>
+    <string name="error_cert_untrusted">The certificate of %1$s was not issued by an authority this phone trusts.\nSomeone may be imitating this site.\nThe page was blocked to protect your data.</string>
+    <string name="error_cert_invalid">The certificate of %1$s is not valid.\nThe page was blocked to protect your data.</string>
+</resources>
