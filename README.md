@@ -1,14 +1,18 @@
-# Hotspot Apps
+# Pocket Apps
 
-Three small Android apps for a phone that spends most of its time sharing
-mobile data. Install any one on its own. Each uses plain Java and Android
-framework widgets, without Gradle, Google Play services or root.
+Small, simple Android apps. Install any one on its own. Each uses plain Java
+and Android framework widgets, without Gradle, Google Play services or root.
 
 | App | What it does | Package | Minimum Android |
 | --- | --- | --- | --- |
 | [Dashboard](dashboard/) | Shows mobile speed and data use, with four app shortcuts. Can be the home screen. | `local.dashboard` | 10 |
 | [Hotspot](hotspot/) | Opens the system page for hotspot and USB tethering. | `local.shortcuts` | 8 |
 | [Browser](browser/) | Opens web links, searches and downloads files using the system WebView. | `local.browser` | 10 |
+| [Terminal](terminal/) | Opens one terminal session running a shell or a chosen startup command. | `local.term` | 10 |
+
+Terminal also includes Termux's terminal libraries and a small native library.
+The build and install steps below do not cover it yet. See its
+[notes](terminal/NOTES.md).
 
 ## Use
 
@@ -117,5 +121,5 @@ how to repeat the checks.
 
 ## License
 
-Hotspot Apps is licensed under the [GNU General Public License, version 3](LICENSE)
+Pocket Apps is licensed under the [GNU General Public License, version 3](LICENSE)
 (`GPL-3.0-only`).
