@@ -1,0 +1,109 @@
+# Every push and pull request: build and check the four APKs with throwaway keys.
+# A date tag such as 2026.12.23: sign with the real keys and publish a release.
+name: Build
+
+on:
+  push:
+    branches: ['**']
+    tags: ['20[0-9][0-9].*']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up tools
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
+            'build-tools;35.0.1' 'platforms;android-35' 'ndk;27.2.12479018' > /dev/null
+          tools="$RUNNER_TEMP/tools"
+          mkdir -p "$tools" "$RUNNER_TEMP/keys"
+          ln -s "$ANDROID_HOME/build-tools/35.0.1/aapt2" "$tools/aapt2"
+          ln -s "$ANDROID_HOME/build-tools/35.0.1/lib/d8.jar" "$tools/d8.jar"
+          ln -s "$ANDROID_HOME/platforms/android-35/android.jar" "$tools/android.jar"
+          {
+            echo "TOOLS=$tools"
+            echo "KEYS=$RUNNER_TEMP/keys"
+            echo "NDK=$ANDROID_HOME/ndk/27.2.12479018"
+          } >> "$GITHUB_ENV"
+          echo "$JAVA_HOME_21_X64/bin" >> "$GITHUB_PATH"
+
+      - name: Create throwaway keys
+        if: github.ref_type != 'tag'
+        run: |
+          for name in dashboard shortcuts browser term; do
+            keytool -genkeypair -keystore "$KEYS/$name.keystore" -storepass android \
+              -keypass android -alias "$name" -keyalg RSA -keysize 2048 \
+              -validity 1 -dname "CN=$name test"
+          done
+
+      - name: Load release keys
+        if: github.ref_type == 'tag'
+        env:
+          DASHBOARD_KEYSTORE: ${{ secrets.DASHBOARD_KEYSTORE }}
+          SHORTCUTS_KEYSTORE: ${{ secrets.SHORTCUTS_KEYSTORE }}
+          BROWSER_KEYSTORE: ${{ secrets.BROWSER_KEYSTORE }}
+          TERM_KEYSTORE: ${{ secrets.TERM_KEYSTORE }}
+        run: |
+          umask 077
+          for name in dashboard shortcuts browser term; do
+            secret="${name^^}_KEYSTORE"
+            if [[ -z "${!secret}" ]]; then
+              echo "::error::Secret $secret is missing"
+              exit 1
+            fi
+            base64 -d <<< "${!secret}" > "$KEYS/$name.keystore"
+          done
+
+      - name: Build
+        run: bash build.sh
+
+      - name: Check
+        run: python3 tools/check.py
+
+      - name: Check release signers
+        if: github.ref_type == 'tag'
+        run: python3 tools/check.py --signers
+
+      - name: Checksums
+        run: cd out && sha256sum -- *.apk | tee SHA256SUMS
+
+      - name: Keep signed APKs for the release job
+        if: github.ref_type == 'tag'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: apks
+          path: |
+            out/*.apk
+            out/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 1
+
+  release:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: apks
+          path: apks
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd apks
+          sha256sum -c SHA256SUMS
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
+            --title "Pocket Apps $GITHUB_REF_NAME" --generate-notes -- *.apk SHA256SUMS
