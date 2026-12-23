@@ -15,8 +15,6 @@ import java.util.Locale;
 /** Saves received files in Download/LAN Share, which needs no storage permission. */
 final class Downloads implements Transfer.Storage {
     private final ContentResolver resolver;
-    /** The last file saved, for the Open button. */
-    volatile Uri last;
 
     Downloads(Context context) {
         resolver = context.getContentResolver();
@@ -50,12 +48,12 @@ final class Downloads implements Transfer.Storage {
                 return out;
             }
 
-            @Override public void commit() throws IOException {
+            @Override public String commit() throws IOException {
                 out.close();
                 ContentValues ready = new ContentValues();
                 ready.put(MediaStore.MediaColumns.IS_PENDING, 0);
                 resolver.update(uri, ready, null, null);
-                last = uri;
+                return uri.toString();
             }
 
             @Override public void abort() {

@@ -1,5 +1,8 @@
 <resources>
+    <color name="surface">#1B1B1F</color>
+    <color name="field">#2B2533</color>
+    <color name="text">#E3E3E3</color>
+    <color name="text_dim">#A9ABB0</color>
     <color name="accent">#CDB4EE</color>
-    <color name="card">#2B2533</color>
     <bool name="light">false</bool>
 </resources>

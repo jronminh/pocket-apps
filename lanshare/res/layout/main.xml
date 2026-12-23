@@ -1,16 +1,44 @@
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent"
-    android:layout_height="match_parent" android:fillViewport="true">
-    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:orientation="vertical" android:padding="16dp">
-        <include layout="@layout/transfer" />
-        <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
-            android:orientation="vertical" android:gravity="center" android:paddingBottom="48dp">
-            <ImageView android:layout_width="72dp" android:layout_height="72dp" android:src="@drawable/ic_transfer"
-                android:tint="@color/accent" android:importantForAccessibility="no" />
-            <TextView android:id="@+id/ready" android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:layout_marginTop="16dp" android:textAppearance="?android:attr/textAppearanceLarge" />
-            <TextView android:id="@+id/status" android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:layout_marginTop="4dp" android:gravity="center" />
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Bar and colors like Browser, groups and rows like Terminal's settings. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent"
+    android:layout_height="match_parent" android:orientation="vertical" android:background="@color/surface">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="64dp"
+        android:gravity="center_vertical" android:paddingHorizontal="16dp" android:paddingVertical="8dp">
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+            android:orientation="vertical">
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/app_name"
+                android:textColor="@color/text" android:textSize="20sp" android:fontFamily="sans-serif-medium"
+                android:accessibilityHeading="true" />
+            <TextView android:id="@+id/name" style="@style/Dim" android:singleLine="true" android:ellipsize="end" />
         </LinearLayout>
+        <Switch android:id="@+id/on" android:layout_width="wrap_content" android:layout_height="48dp"
+            android:layout_marginStart="16dp" android:contentDescription="@string/receive" />
     </LinearLayout>
-</ScrollView>
+    <LinearLayout android:id="@+id/outbox" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:minHeight="64dp" android:gravity="center_vertical" android:paddingStart="16dp" android:paddingEnd="4dp"
+        android:paddingVertical="8dp" android:background="@color/field" android:visibility="gone">
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+            android:orientation="vertical">
+            <TextView android:id="@+id/what" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:textColor="@color/text" android:textSize="16sp" android:maxLines="2" android:ellipsize="end" />
+            <TextView style="@style/Dim" android:textColor="@color/accent" android:text="@string/tap_a_phone" />
+        </LinearLayout>
+        <ImageButton android:id="@+id/drop" style="@style/Icon" android:src="@drawable/no"
+            android:contentDescription="@string/cancel" />
+    </LinearLayout>
+    <ScrollView android:id="@+id/scroll" android:layout_width="match_parent" android:layout_height="match_parent">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="vertical" android:paddingBottom="16dp">
+            <TextView android:id="@+id/problem" style="@style/Note" android:textColor="@color/text"
+                android:background="?android:attr/selectableItemBackground" />
+            <TextView style="@style/Group" android:text="@string/phones" />
+            <LinearLayout android:id="@+id/phones" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:orientation="vertical" />
+            <TextView android:id="@+id/searching" style="@style/Note" android:text="@string/searching" />
+            <TextView style="@style/Group" android:text="@string/log" />
+            <LinearLayout android:id="@+id/log" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:orientation="vertical" />
+            <TextView android:id="@+id/nothing" style="@style/Note" android:text="@string/nothing" />
+        </LinearLayout>
+    </ScrollView>
+</LinearLayout>

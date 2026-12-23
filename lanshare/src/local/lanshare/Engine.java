@@ -11,28 +11,34 @@ import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
+import java.net.SocketException;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Semaphore;
 
 /**
- * Finds other phones and connects to them while the app is open.
+ * Finds other phones and carries requests to and from them.
  *
  * Every two seconds it broadcasts a question on UDP port 47820. Phones with the
  * app ready to receive answer with their name and the TCP port for transfers.
  */
 final class Engine {
     static final int PORT = 47820;
-    private static final int MAGIC = 0x4C534832, ASK = 1, HERE = 2, BYE = 3;
+    private static final int MAGIC = 0x4C534835, ASK = 1, HERE = 2, BYE = 3;
     private static final long PEER_LIFE = 7000000000L;
+    /** Requests at a time, in total and from one phone. */
+    private static final int MOST = 20, MOST_FROM_ONE = 5;
 
     interface Host {
         List<Link> links();
         String name();
-        Identity identity();
         Transfer.Storage storage();
+        /** Keeps this line of the log. Called when it is new, for each new state, and before a text counts as received. */
+        void record(Request request) throws IOException;
         /** Something to show has changed. Called on any thread. */
         void changed();
     }
@@ -41,18 +47,19 @@ final class Engine {
     private final InetAddress listen;
     private final long id;
     private final Map<Long, Peer> peers = new ConcurrentHashMap<>();
-    /** Connections that have not proved who they are yet. */
+    /** Requests that have not ended, and the address of the phone that made them. */
+    private final Map<Request, InetAddress> active = new HashMap<>();
+    /** Connections that have not said what they want yet. */
     private final Semaphore newcomers = new Semaphore(4);
 
     private volatile Session session;
     private volatile boolean receiving;
-    private Transfer current;
 
     /** Listen is null for all addresses. The host test uses one address for each side. */
-    Engine(Host host, InetAddress listen) {
+    Engine(Host host, InetAddress listen, long id) {
         this.host = host;
         this.listen = listen;
-        id = Channel.id(host.identity().key());
+        this.id = id;
     }
 
     /** Only a phone that is ready to receive is listed on other phones. */
@@ -77,38 +84,61 @@ final class Engine {
         return list;
     }
 
-    synchronized Transfer current() {
-        return current;
+    synchronized List<Request> active() {
+        return new ArrayList<>(active.keySet());
     }
 
-    synchronized void dismiss() {
-        if (current != null && !current.active()) current = null;
-        host.changed();
-    }
-
-    private synchronized boolean enter(Transfer transfer) {
-        if (current != null && current.active() || transfer.incoming && (session == null || !receiving)) return false;
-        current = transfer;
+    private synchronized boolean enter(Request request, InetAddress from) {
+        if (session == null || !receiving || active.size() >= MOST
+                || Collections.frequency(active.values(), from) >= MOST_FROM_ONE) return false;
+        active.put(request, from);
         return true;
     }
 
-    /** Null if another transfer is active. */
-    Transfer send(Peer peer, List<Transfer.Source> items) {
-        Transfer transfer = new Transfer(false, host::changed);
-        transfer.peer = peer.name;
-        if (!enter(transfer)) return null;
-        run("send", () -> transfer.send(t -> {
-            Link link = linkTo(peer.address);
-            if (link == null) throw new java.net.SocketException("No network");
-            Socket socket = new Socket();
-            t.attach(socket);
-            link.bind(socket);
-            socket.bind(new InetSocketAddress(link.address, 0));
-            socket.connect(new InetSocketAddress(peer.address, peer.port), 8000);
-            socket.setTcpNoDelay(true);
-        }, host.name(), host.identity(), peer.id, items));
+    private void left(Request request) {
+        synchronized (this) {
+            active.remove(request);
+        }
         host.changed();
-        return transfer;
+    }
+
+    /** Asks the other phone to take these items. Its user decides. */
+    Request send(Peer peer, List<Transfer.Source> items) {
+        Request request = new Request(false);
+        request.peer = peer.name;
+        Transfer.describe(request, items);
+        Transfer transfer = new Transfer(request, host);
+        synchronized (this) {
+            // Not counted as one of that phone's own requests.
+            active.put(request, null);
+        }
+        record(request);
+        run("send", () -> {
+            try {
+                transfer.send(t -> {
+                    Link link = linkTo(peer.address);
+                    if (link == null) throw new SocketException("No network");
+                    Socket socket = new Socket();
+                    t.attach(socket);
+                    link.bind(socket);
+                    socket.bind(new InetSocketAddress(link.address, 0));
+                    socket.connect(new InetSocketAddress(peer.address, peer.port), 8000);
+                    socket.setTcpNoDelay(true);
+                }, host.name(), items);
+            } finally {
+                left(request);
+            }
+        });
+        return request;
+    }
+
+    private void record(Request request) {
+        try {
+            host.record(request);
+        } catch (IOException | RuntimeException ignored) {
+            // The line is still on the screen.
+        }
+        host.changed();
     }
 
     /** Asks every address, for networks that drop broadcasts. At most 254 for each network. */
@@ -258,25 +288,28 @@ final class Engine {
                         continue;
                     }
                     socket.setTcpNoDelay(true);
-                    Transfer transfer = new Transfer(true, host::changed);
+                    Transfer transfer = new Transfer(new Request(true), host);
                     transfer.attach(socket);
-                    run("receive", () -> receive(transfer));
+                    run("receive", () -> receive(transfer, socket.getInetAddress()));
                 } catch (IOException ignored) {
                     // Closed, or the other side left at once.
                 }
             }
         }
 
-        private void receive(Transfer transfer) {
+        private void receive(Transfer transfer, InetAddress from) {
             boolean[] waiting = {true};
             try {
-                transfer.receive(t -> {
+                transfer.receive(request -> {
                     newcomers.release();
                     waiting[0] = false;
-                    return enter(t);
-                }, host.name(), host.identity(), host.storage());
+                    if (!enter(request, from)) return false;
+                    record(request);
+                    return true;
+                }, host.storage());
             } finally {
                 if (waiting[0]) newcomers.release();
+                left(transfer.request);
             }
         }
     }

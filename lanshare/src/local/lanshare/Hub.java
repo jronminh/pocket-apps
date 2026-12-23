@@ -11,16 +11,17 @@ import android.os.Looper;
 import android.provider.Settings;
 
 import java.io.IOException;
+import java.security.SecureRandom;
 import java.util.List;
 
-/** Connects the engine to the screen and the service. Main thread, except the Host methods. */
+/** Connects the engine to the screen, the log and the service. Main thread, except the Host methods. */
 final class Hub implements Engine.Host {
     private static final int GRACE = 1500;
     private static Hub instance;
 
     final Engine engine;
-    final Downloads downloads;
-    final KnownPhones known;
+    final Log log;
+    private final Downloads downloads;
     private final Context context;
     private final SharedPreferences settings;
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -32,9 +33,6 @@ final class Hub implements Engine.Host {
     private List<Link> links;
     private long linksAt;
     boolean cannotListen;
-    /** Other phones can find this one and send to it. */
-    private boolean receiving;
-    private boolean mainVisible;
 
     static Hub get(Context context) {
         if (instance == null) instance = new Hub(context.getApplicationContext());
@@ -44,9 +42,11 @@ final class Hub implements Engine.Host {
     private Hub(Context context) {
         this.context = context;
         settings = context.getSharedPreferences("settings", Context.MODE_PRIVATE);
+        log = new Log(context);
         downloads = new Downloads(context);
-        known = new KnownPhones(context);
-        engine = new Engine(this, null);
+        // Only tells phones apart in the list, so a random number is enough.
+        if (!settings.contains("id")) settings.edit().putLong("id", new SecureRandom().nextLong()).apply();
+        engine = new Engine(this, null, settings.getLong("id", 0));
         hearing = context.getSystemService(WifiManager.class).createMulticastLock("lanshare");
         hearing.setReferenceCounted(false);
     }
@@ -55,21 +55,27 @@ final class Hub implements Engine.Host {
         return screen != null;
     }
 
-    /** The main screen shows every transfer. */
-    boolean mainVisible() {
-        return screen != null && mainVisible;
+    /** Other phones can find this one and send requests to it. On from the first time the app is opened. */
+    boolean on() {
+        return settings.getBoolean("on", false);
     }
 
-    boolean receiving() {
-        return receiving;
+    void firstOpen() {
+        if (!settings.contains("on")) setOn(true);
     }
 
-    /** The main screen makes this phone ready to receive. The send screen only looks for others. */
-    void show(Runnable screen, boolean isMain) {
-        this.screen = screen;
-        mainVisible = isMain;
-        if (isMain) receiving = true;
-        engine.setReceiving(receiving);
+    void setOn(boolean on) {
+        if (settings.contains("on") && on == on()) return;
+        settings.edit().putBoolean("on", on).apply();
+        engine.setReceiving(on);
+        if (on) start();
+        else leave();
+        update();
+    }
+
+    /** Also when Android ended the app and started only the service again. */
+    void start() {
+        engine.setReceiving(on());
         main.removeCallbacks(leave);
         try {
             hearing.acquire();
@@ -78,38 +84,38 @@ final class Hub implements Engine.Host {
         } catch (IOException e) {
             cannotListen = true;
         }
+    }
+
+    void show(Runnable screen) {
+        this.screen = screen;
+        start();
         update();
     }
 
-    /** Stays ready for a while, so that changing to another app does not lose this phone. */
     void hide(Runnable screen) {
         if (this.screen != screen) return;
         this.screen = null;
-        main.postDelayed(leave, receiving ? Math.max(GRACE, stay() * 60000L) : GRACE);
+        main.postDelayed(leave, GRACE);
         update();
     }
 
-    /** Stops receiving and searching. A running transfer goes on. */
-    void leave() {
-        main.removeCallbacks(leave);
-        receiving = false;
-        engine.setReceiving(false);
+    /** Stops searching when nobody looks and the switch is off. A running transfer goes on. */
+    private void leave() {
+        if (on() || screen != null) return;
         engine.stop();
         if (hearing.isHeld()) hearing.release();
         update();
     }
 
     /** The files are passed to the service, so it can read them after the screen is closed. */
-    Transfer send(Peer peer, List<Transfer.Source> items, ClipData files) {
-        Transfer transfer = engine.send(peer, items);
-        if (transfer == null) return null;
+    void send(Peer peer, List<Transfer.Source> items, ClipData files) {
+        engine.send(peer, items);
         try {
             context.startForegroundService(service(files));
         } catch (RuntimeException e) {
             // Some apps do not let their files be passed on. They stay readable while the screen exists.
             context.startForegroundService(service(null));
         }
-        return transfer;
     }
 
     private Intent service(ClipData files) {
@@ -123,8 +129,7 @@ final class Hub implements Engine.Host {
 
     private void update() {
         main.removeCallbacks(update);
-        Transfer transfer = engine.current();
-        if ((receiving || transfer != null && transfer.active()) && !TransferService.running()) {
+        if ((on() || !engine.active().isEmpty()) && !TransferService.running()) {
             context.startForegroundService(service(null));
         }
         TransferService.update();
@@ -139,6 +144,11 @@ final class Hub implements Engine.Host {
     }
 
     @Override
+    public void record(Request request) throws IOException {
+        log.record(request);
+    }
+
+    @Override
     public synchronized List<Link> links() {
         long now = System.nanoTime();
         if (links == null || now - linksAt > 1500000000L) {
@@ -150,31 +160,8 @@ final class Hub implements Engine.Host {
 
     @Override
     public String name() {
-        String name = settings.getString("name", null);
-        if (name == null) name = Settings.Global.getString(context.getContentResolver(), "device_name");
+        String name = Settings.Global.getString(context.getContentResolver(), "device_name");
         return name == null || name.trim().isEmpty() ? Build.MODEL : name;
-    }
-
-    @Override
-    public Identity identity() {
-        return known;
-    }
-
-    /** Minutes to stay ready after leaving the app. */
-    int stay() {
-        return settings.getInt("stay", 10);
-    }
-
-    void setStay(int minutes) {
-        settings.edit().putInt("stay", minutes).apply();
-        changed();
-    }
-
-    void rename(String name) {
-        name = Names.cut(Names.display(name), 60);
-        if (name.isEmpty()) settings.edit().remove("name").apply();
-        else settings.edit().putString("name", name).apply();
-        changed();
     }
 
     @Override

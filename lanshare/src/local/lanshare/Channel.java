@@ -15,11 +15,9 @@ import java.security.KeyPair;
 import java.security.KeyPairGenerator;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
-import java.security.Signature;
 import java.security.spec.ECGenParameterSpec;
 import java.security.spec.X509EncodedKeySpec;
 import java.util.Arrays;
-import java.util.Locale;
 
 import javax.crypto.Cipher;
 import javax.crypto.KeyAgreement;
@@ -28,18 +26,13 @@ import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
 
 /**
- * An encrypted connection. Both phones make a key pair for this connection only
- * (ECDH on P-256). Both derive a six digit code from everything exchanged,
- * which people compare once to pair. After that each phone proves who it is by signing
- * the exchange with its lasting key.
- *
- * The caller first sends only a hash of its key and nonce, and reveals them after
- * it has the other side's. So a phone in the middle gets one blind guess at making
- * the two codes equal and cannot search for keys that match.
+ * An encrypted connection. Both phones make a key pair for this connection only (ECDH on P-256),
+ * so others on the network cannot read along. It does not prove which phone is on the other side:
+ * the user decides about each request.
  */
 final class Channel {
     static final int MAX_FRAME = 1 << 20;
-    private static final byte[] MAGIC = "LANSHARE2".getBytes(StandardCharsets.US_ASCII);
+    private static final byte[] MAGIC = "LANSHARE5".getBytes(StandardCharsets.US_ASCII);
     /** Every encoded P-256 public key has this size and these first bytes. */
     private static final int KEY_SIZE = 91, KEY_HEADER = 27, NONCE_SIZE = 32, TAG = 16;
 
@@ -49,11 +42,8 @@ final class Channel {
     private Cipher seal, open;
     private SecretKeySpec sealKey, openKey;
     private long sent, received;
-    private byte[] transcript;
     private byte[] outBuffer = new byte[0], inBuffer = new byte[0];
 
-    /** Equal on both phones unless another device is in between. */
-    String code;
     /** The body of the last frame. Valid until the next receive. */
     byte[] body = new byte[0];
     int length;
@@ -78,20 +68,9 @@ final class Channel {
         byte[] mine = join(pair.getPublic().getEncoded(), nonce);
         if (mine.length != KEY_SIZE + NONCE_SIZE) throw new IOException("Unexpected key format");
 
-        byte[] theirs, commitment;
-        if (caller) {
-            commitment = sha256(MAGIC, mine);
-            out.write(join(MAGIC, commitment));
-            expectMagic();
-            theirs = read(mine.length);
-            out.write(mine);
-        } else {
-            expectMagic();
-            commitment = read(32);
-            out.write(join(MAGIC, mine));
-            theirs = read(mine.length);
-            if (!MessageDigest.isEqual(commitment, sha256(MAGIC, theirs))) throw new IOException("Key changed");
-        }
+        out.write(join(MAGIC, mine));
+        if (!Arrays.equals(MAGIC, read(MAGIC.length))) throw new IOException("Not LAN Share");
+        byte[] theirs = read(mine.length);
         // Same curve, and not our own key sent back.
         if (!Arrays.equals(Arrays.copyOf(mine, KEY_HEADER), Arrays.copyOf(theirs, KEY_HEADER))
                 || Arrays.equals(mine, theirs)) throw new IOException("Bad key");
@@ -100,15 +79,13 @@ final class Channel {
         agreement.init(pair.getPrivate());
         agreement.doPhase(KeyFactory.getInstance("EC").generatePublic(
                 new X509EncodedKeySpec(Arrays.copyOf(theirs, KEY_SIZE))), true);
-        transcript = caller ? sha256(MAGIC, commitment, theirs, mine) : sha256(MAGIC, commitment, mine, theirs);
+        byte[] transcript = caller ? sha256(MAGIC, mine, theirs) : sha256(MAGIC, theirs, mine);
         // HKDF with SHA-256; each output fits in one block.
         byte[] secret = hmac(transcript, agreement.generateSecret());
         SecretKeySpec fromCaller = new SecretKeySpec(hmac(secret, label("caller")), "AES");
         SecretKeySpec fromOther = new SecretKeySpec(hmac(secret, label("other")), "AES");
         sealKey = caller ? fromCaller : fromOther;
         openKey = caller ? fromOther : fromCaller;
-        long number = ByteBuffer.wrap(hmac(secret, label("code"))).getLong() >>> 1;
-        code = String.format(Locale.ROOT, "%06d", number % 1000000);
         seal = Cipher.getInstance("AES/GCM/NoPadding");
         open = Cipher.getInstance("AES/GCM/NoPadding");
     }
@@ -166,43 +143,6 @@ final class Channel {
         } finally {
             socket.setSoTimeout(10000);
         }
-    }
-
-    /** What each side signs. The role stops one side from sending back the other's signature. */
-    byte[] proof(boolean caller) {
-        return join(label(caller ? "identity caller" : "identity other"), transcript);
-    }
-
-    void verify(byte[] key, byte[] signature, boolean caller) throws IOException {
-        try {
-            if (key.length != KEY_SIZE) throw new IOException("Bad key");
-            Signature check = Signature.getInstance("SHA256withECDSA");
-            check.initVerify(KeyFactory.getInstance("EC").generatePublic(new X509EncodedKeySpec(key)));
-            check.update(proof(caller));
-            if (!check.verify(signature)) throw new IOException("Bad signature");
-        } catch (GeneralSecurityException e) {
-            throw new IOException(e);
-        }
-    }
-
-    static String fingerprint(byte[] key) {
-        try {
-            byte[] hash = sha256(key);
-            StringBuilder hex = new StringBuilder();
-            for (byte b : hash) hex.append(String.format(Locale.ROOT, "%02x", b));
-            return hex.toString();
-        } catch (GeneralSecurityException e) {
-            throw new IllegalStateException(e);
-        }
-    }
-
-    /** The start of the fingerprint, sent in broadcasts. */
-    static long id(byte[] key) {
-        return Long.parseUnsignedLong(fingerprint(key).substring(0, 16), 16);
-    }
-
-    private void expectMagic() throws IOException {
-        if (!Arrays.equals(MAGIC, read(MAGIC.length))) throw new IOException("Not LAN Share");
     }
 
     private byte[] read(int count) throws IOException {

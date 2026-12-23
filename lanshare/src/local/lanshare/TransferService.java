@@ -9,20 +9,24 @@ import android.content.Intent;
 import android.net.wifi.WifiManager;
 import android.os.IBinder;
 import android.os.PowerManager;
+import android.service.notification.StatusBarNotification;
 
-/** Keeps the phone ready to receive for a while and finishes transfers. Main thread only. */
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Keeps the phone reachable while the switch is on, and finishes transfers. Main thread only.
+ * Every notification only opens the main screen, where requests are answered.
+ */
 public final class TransferService extends Service {
-    private static final String CHANNEL = "transfers", RECEIVED = "received";
-    private static final String CANCEL = "local.lanshare.action.CANCEL", STOP = "local.lanshare.action.STOP";
+    private static final String READY = "transfers", REQUESTS = "requests";
     private static final int RUNNING = 1;
-    static final int RESULT = 2;
 
     private static TransferService instance;
     private int lastStart;
-    /** The last transfer whose end was handled. */
-    private Transfer ended;
-    /** The last transfer that asked to pair in a notification. */
-    private Transfer asked;
+    /** The state last announced for each request that has not ended. */
+    private final Map<Request, Request.State> announced = new HashMap<>();
     private PowerManager.WakeLock awake;
     private WifiManager.WifiLock wifi;
 
@@ -40,9 +44,9 @@ public final class TransferService extends Service {
         super.onCreate();
         instance = this;
         manager().createNotificationChannel(new NotificationChannel(
-                CHANNEL, getText(R.string.channel), NotificationManager.IMPORTANCE_LOW));
+                READY, getText(R.string.channel_ready), NotificationManager.IMPORTANCE_LOW));
         manager().createNotificationChannel(new NotificationChannel(
-                RECEIVED, getText(R.string.channel_received), NotificationManager.IMPORTANCE_DEFAULT));
+                REQUESTS, getText(R.string.channel_requests), NotificationManager.IMPORTANCE_HIGH));
         awake = getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "lanshare:transfer");
         wifi = getSystemService(WifiManager.class).createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "lanshare");
         awake.setReferenceCounted(false);
@@ -52,35 +56,39 @@ public final class TransferService extends Service {
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
         lastStart = startId;
-        Transfer transfer = Hub.get(this).engine.current();
-        // Required after startForegroundService, even if the transfer has already ended.
-        startForeground(RUNNING, notification(
-                transfer != null && transfer.active() && !transfer.asking() ? transfer : null));
-        if (intent != null && CANCEL.equals(intent.getAction()) && transfer != null
-                && intent.getIntExtra("id", 0) == System.identityHashCode(transfer)) transfer.cancel();
-        if (intent != null && STOP.equals(intent.getAction()) && !Hub.get(this).mainVisible()) Hub.get(this).leave();
+        Hub hub = Hub.get(this);
+        // Required after startForegroundService, even if there is nothing left to do.
+        startForeground(RUNNING, ongoing(hub));
+        // Android ended the app and started the service again.
+        if (intent == null && hub.on()) hub.start();
         refresh();
-        return START_NOT_STICKY;
+        return hub.on() ? START_STICKY : START_NOT_STICKY;
     }
 
     private void refresh() {
         Hub hub = Hub.get(this);
-        Transfer transfer = hub.engine.current();
-        boolean active = transfer != null && transfer.active();
-        stayAwake(active);
-        if (transfer != null && !active && transfer != ended) {
-            ended = transfer;
-            if (!hub.mainVisible() && (transfer.incoming || !hub.visible())) manager().notify(RESULT, notification(transfer));
+        List<Request> active = hub.engine.active();
+        stayAwake(!active.isEmpty());
+        for (Request r : active) announced.putIfAbsent(r, Request.State.CONNECTING);
+        boolean visible = hub.visible();
+        if (visible) {
+            for (StatusBarNotification shown : manager().getActiveNotifications()) {
+                if (REQUESTS.equals(shown.getTag())) manager().cancel(REQUESTS, shown.getId());
+            }
         }
-        if (active && transfer.asking() && !hub.visible() && asked != transfer) {
-            asked = transfer;
-            manager().notify(RESULT, notification(transfer));
-        } else if (active && !transfer.asking() && asked == transfer) {
-            asked = null;
-            manager().cancel(RESULT);
-        }
-        if (active || hub.receiving()) {
-            manager().notify(RUNNING, notification(active && !transfer.asking() ? transfer : null));
+        announced.entrySet().removeIf(entry -> {
+            Request r = entry.getKey();
+            Request.State state = r.state;
+            if (state != entry.getValue()) {
+                entry.setValue(state);
+                // An answer or the end replaces the question.
+                if (!visible && (r.asking() || !r.active())) manager().notify(REQUESTS, number(r), notification(r));
+                else manager().cancel(REQUESTS, number(r));
+            }
+            return !r.active();
+        });
+        if (!active.isEmpty() || hub.on()) {
+            manager().notify(RUNNING, ongoing(hub));
             return;
         }
         stopForeground(STOP_FOREGROUND_REMOVE);
@@ -88,39 +96,33 @@ public final class TransferService extends Service {
         stopSelf(lastStart);
     }
 
-    private Notification notification(Transfer t) {
-        Notification.Builder builder = new Notification.Builder(
-                this, t != null && t.incoming && (!t.active() || t.asking()) ? RECEIVED : CHANNEL)
-                .setSmallIcon(R.drawable.ic_transfer)
-                .setColor(getColor(R.color.icon))
-                .setOnlyAlertOnce(true)
-                .setContentIntent(PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class),
-                        PendingIntent.FLAG_IMMUTABLE));
-        if (t == null) {
-            builder.setContentTitle(getText(R.string.ready)).setOngoing(true);
-            if (Hub.get(this).mainVisible()) return builder.build();
-            Intent stop = new Intent(this, TransferService.class).setAction(STOP);
-            return builder.setContentText(getString(R.string.ready_help, Hub.get(this).stay())).addAction(new Notification.Action.Builder(
-                    null, getText(R.string.stop),
-                    PendingIntent.getService(this, 0, stop, PendingIntent.FLAG_IMMUTABLE)).build()).build();
-        }
-        builder.setContentTitle(Words.title(this, t));
-        if (!t.active()) return builder.setContentText(Words.detail(this, t)).setAutoCancel(true).build();
-        if (t.asking()) return builder.setContentText(getString(R.string.pair_open, Words.code(t))).setAutoCancel(true).build();
-        builder.setOngoing(true);
-        if (t.state == Transfer.State.RUNNING) {
-            builder.setProgress(1000, Words.progress(t), t.total < 0);
-        }
-        Intent cancel = new Intent(this, TransferService.class).setAction(CANCEL).putExtra("id", System.identityHashCode(t));
-        return builder.addAction(new Notification.Action.Builder(null, getText(R.string.cancel),
-                PendingIntent.getService(this, 0, cancel,
-                        PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT)).build()).build();
+    private static int number(Request r) {
+        return Long.hashCode(r.id);
     }
 
-    /** Swiped away from Recents. */
-    @Override
-    public void onTaskRemoved(Intent intent) {
-        Hub.get(this).leave();
+    private Notification.Builder builder(String channel) {
+        return new Notification.Builder(this, channel).setSmallIcon(R.drawable.ic_transfer).setColor(getColor(R.color.icon))
+                .setContentIntent(PendingIntent.getActivity(this, 0,
+                        new Intent(this, MainActivity.class).setAction(Intent.ACTION_MAIN), PendingIntent.FLAG_IMMUTABLE));
+    }
+
+    private Notification notification(Request r) {
+        String what = Words.what(this, r);
+        return builder(REQUESTS).setAutoCancel(true).setOnlyAlertOnce(!r.incoming || !r.asking())
+                .setContentTitle(r.asking() ? getString(R.string.wants_to_send, r.peer) : what)
+                .setContentText(r.asking() ? getString(R.string.offer, what, Words.state(this, r)) : Words.detail(this, r)).build();
+    }
+
+    /** The first running transfer, or that this phone is ready. */
+    private Notification ongoing(Hub hub) {
+        Notification.Builder builder = builder(READY).setOngoing(true).setOnlyAlertOnce(true);
+        for (Request r : hub.engine.active()) {
+            if (r.state != Request.State.RUNNING) continue;
+            return builder.setContentTitle(Words.what(this, r)).setContentText(Words.detail(this, r))
+                    .setProgress(1000, Words.progress(r), r.total < 0).build();
+        }
+        return builder.setContentTitle(getText(hub.on() ? R.string.ready : R.string.sending))
+                .setContentText(getString(R.string.as, hub.name())).build();
     }
 
     private void stayAwake(boolean on) {

@@ -1,21 +1,21 @@
 # LAN Share
 
 Sends files and texts between Android phones on the same Wi-Fi or hotspot. Package
-`local.lanshare`, Android 10 or later. No internet, account or Google Play services.
+`local.lanshare`, Android 10 or later. No internet, account, pairing or Google Play services.
 
-1. Open LAN Share on the phone that receives. It shows **Ready to receive**, and stays ready
-   for 10 minutes after you leave it. Change the time in Settings. Removing the app from Recents
-   or Stop in the notification ends it at once.
-2. On the other phone, use Share in any app and pick LAN Share. For text, you can also select
-   it and pick **Send to phone** in the menu next to Copy, in apps that use the system's menu.
-3. Tap the name of the phone. The first time, check that both show the same code and tap
-   **Codes match** on both. After that, everything is sent and saved without a question.
+There is one screen: a switch, the phones on this network, and a log.
 
-**Known phones** in the menu lists the phones that can send here and lets you forget one. Forget
-it on both phones to pair again. Reinstalling the app makes a new key, so it has to pair again.
+1. Open LAN Share on both phones. While the switch is on, other phones can find this one, also
+   after you leave the app. After a restart, or if Android ends the app, open it again.
+2. Use Share in any app and pick LAN Share, or select text and pick **Send to phone** in the
+   menu next to Copy, in apps that use the system's menu. Then tap a phone.
+3. The other phone shows the request as a new line in its log, and as a notification that opens
+   the log. **✓** takes it, **✕** declines it. Without an answer it ends after two minutes.
 
-The transfer goes on after leaving the app or turning the screen off. Files are saved
-in `Download/LAN Share`. Open received APK files from the Files app.
+Nothing is sent or saved before ✓. Transfers go on after leaving the app, and several can run at
+once. Files are saved in `Download/LAN Share`. Texts are kept in the log, in the app's own storage.
+Tap a line that has ended to read it in full or to remove it, which keeps the file. The log keeps
+50 lines. Open received APK files from the Files app.
 
 If no phone appears for five seconds, the app also asks every address on the network. Some
 public networks keep phones apart, and then a hotspot on one of them works instead.
@@ -23,11 +23,10 @@ public networks keep phones apart, and then a hotspot on one of them works inste
 ## How it works
 
 Phones find each other with broadcasts on UDP port 47820 and connect over TCP. Each
-connection makes new keys (ECDH P-256) and encrypts with AES-256-GCM. The
-app remembers phones like SSH's known_hosts: each phone has a lasting key in the Android
-Keystore and signs every connection with it. The code compared when pairing shows that no
-device is in between. The app warns if a new phone uses the name of a paired one. Phones on
-the network can see the name and a fixed number for the key while the app is open. The app
-ignores the mobile network and VPNs.
+connection makes new keys (ECDH P-256) and encrypts with AES-256-GCM, so others on the network
+cannot read along. **The app does not check who the other phone is.** Any phone on the network can
+send a request under any name, and a device that actively gets in between could read a transfer.
+Accept only what you expect. One phone can have five requests open here, and a transfer larger than
+the size shown is stopped.
 
-`bash lanshare/test.sh` tests this part on a computer.
+Version 5 does not work with earlier versions. `bash lanshare/test.sh` tests this part on a computer.
