@@ -13,4 +13,4 @@ javac --release 8 -Xlint:-options -encoding UTF-8 -cp "$TOOLS/android.jar" -d "$
 java -cp "$TOOLS/d8.jar" com.android.tools.r8.D8 --release --min-api 29 --lib "$TOOLS/android.jar" \
     --output "$W" "$W"/classes/local/lanshare/*.class
 (cd "$W" && python3 -c "import zipfile; zipfile.ZipFile('app.apk','a',zipfile.ZIP_DEFLATED).write('classes.dex')")
-KEY=$KEY TOOLS=$TOOLS bash ../tools/sign.sh "$W/app.apk" lanshare "$OUT"
+KEY=$KEY TOOLS=$TOOLS bash ../tools/sign.sh "$W/app.apk" term "$OUT"

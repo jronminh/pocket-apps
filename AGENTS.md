@@ -22,7 +22,8 @@
   behind the system bars, and API 37 needs a permission for the local network.
 - Keep the package names, key aliases and version codes compatible with
   installed builds. Increment the version of an app when releasing an update.
-  Hotspot lives in hotspot/ and signs with shortcuts.keystore.
+  Hotspot lives in hotspot/ and signs with shortcuts.keystore. LAN Share signs with
+  term.keystore since version 5 (owner, 2026-12-23), so version 4 has to be removed first.
 - Keep sampling tied to the visible dashboard. Preserve the fallback artwork
   when One UI resources are absent. Avoid new permissions and services unless
   the feature needs them and the owner agrees.

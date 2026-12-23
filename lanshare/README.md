@@ -29,4 +29,4 @@ send a request under any name, and a device that actively gets in between could 
 Accept only what you expect. One phone can have five requests open here, and a transfer larger than
 the size shown is stopped.
 
-Version 5 does not work with earlier versions. `bash lanshare/test.sh` tests this part on a computer.
+Version 5 does not work with earlier versions and has another signing key, so remove those first. `bash lanshare/test.sh` tests this part on a computer.

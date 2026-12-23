@@ -48,7 +48,7 @@ jobs:
       - name: Create throwaway keys
         if: github.ref_type != 'tag'
         run: |
-          for name in dashboard shortcuts browser term pyrunner lanshare; do
+          for name in dashboard shortcuts browser term pyrunner; do
             keytool -genkeypair -keystore "$KEYS/$name.keystore" -storepass android \
               -keypass android -alias "$name" -keyalg RSA -keysize 2048 \
               -validity 1 -dname "CN=$name test"
@@ -62,10 +62,9 @@ jobs:
           BROWSER_KEYSTORE: ${{ secrets.BROWSER_KEYSTORE }}
           TERM_KEYSTORE: ${{ secrets.TERM_KEYSTORE }}
           PYRUNNER_KEYSTORE: ${{ secrets.PYRUNNER_KEYSTORE }}
-          LANSHARE_KEYSTORE: ${{ secrets.LANSHARE_KEYSTORE }}
         run: |
           umask 077
-          for name in dashboard shortcuts browser term pyrunner lanshare; do
+          for name in dashboard shortcuts browser term pyrunner; do
             secret="${name^^}_KEYSTORE"
             if [[ -z "${!secret}" ]]; then
               echo "::error::Secret $secret is missing"
