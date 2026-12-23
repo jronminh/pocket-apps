@@ -2,8 +2,11 @@ package local.dashboard;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.BroadcastReceiver;
 import android.content.ComponentName;
+import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
@@ -107,10 +110,25 @@ public class Dashboard extends Activity {
         buildButtons();
     }
 
+    // One UI sends this before the Recents transition, sometimes twice. Focus loss
+    // alone also happens for dialogs and the notification shade.
+    private final BroadcastReceiver recents = new BroadcastReceiver() {
+        @Override public void onReceive(Context context, Intent intent) {
+            if (Intent.ACTION_CLOSE_SYSTEM_DIALOGS.equals(intent.getAction())
+                    && "recentapps".equals(intent.getStringExtra("reason")) && hasWindowFocus()) {
+                showCover();
+            }
+        }
+    };
+
     /** Back from another app or Recents (not the first start): cover the screen. */
     @Override
     protected void onRestart() {
         super.onRestart();
+        showCover();
+    }
+
+    private void showCover() {
         cover.animate().cancel();
         cover.setAlpha(1f);
         cover.setVisibility(View.VISIBLE);
@@ -135,6 +153,7 @@ public class Dashboard extends Activity {
     @Override
     protected void onStart() {
         super.onStart();
+        registerReceiver(recents, new IntentFilter(Intent.ACTION_CLOSE_SYSTEM_DIALOGS));
         refreshButtons();
         samples.clear();
         Arrays.fill(peakDown, 0);
@@ -146,6 +165,7 @@ public class Dashboard extends Activity {
 
     @Override
     protected void onStop() {
+        unregisterReceiver(recents);
         handler.removeCallbacks(tick);
         super.onStop();
     }
