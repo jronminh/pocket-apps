@@ -1,0 +1,25 @@
+<resources>
+    <string name="app_name">PyRunner</string>
+    <string name="open">Open script</string>
+    <string name="run_again">Run again</string>
+    <string name="stop">Stop</string>
+    <string name="paste">Paste</string>
+    <string name="intro">Choose a Python script on this phone.</string>
+    <string name="preparing">Preparing Python…</string>
+    <string name="no_picker">No app can choose a file.</string>
+    <string name="failed">Could not run the script.\n%1$s</string>
+    <string name="running_copy">Running a copy. It cannot see the files next to the original.</string>
+    <string name="tab">⇆</string>
+    <string name="tab_key">Tab</string>
+    <string name="ctrl">CTRL</string>
+    <string name="interrupt">^C</string>
+    <string name="interrupt_key">Interrupt the script</string>
+    <string name="left">←</string>
+    <string name="down">↓</string>
+    <string name="up">↑</string>
+    <string name="right">→</string>
+    <string name="left_key">Left arrow</string>
+    <string name="down_key">Down arrow</string>
+    <string name="up_key">Up arrow</string>
+    <string name="right_key">Right arrow</string>
+</resources>

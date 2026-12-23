@@ -8,6 +8,9 @@
   their license notices unchanged; put local code outside vendor/. It only
   opens a pty and starts the configured shell, `sh` by default; never make it
   switch to `su` on its own. See terminal/NOTES.md for its decisions and state.
+- PyRunner (pyrunner/, `local.pyrunner`) also uses the NDK. It ships the
+  official Android Python and builds a small C program that starts it, with
+  Terminal's vendored files for the screen. See pyrunner/NOTES.md.
 - Keep the package names, key aliases and version codes compatible with
   installed builds. Increment the version of an app when releasing an update.
   Hotspot lives in hotspot/ and signs with shortcuts.keystore.

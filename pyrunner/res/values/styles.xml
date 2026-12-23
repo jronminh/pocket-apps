@@ -1,0 +1,11 @@
+<resources>
+    <color name="terminal_background">#F6F8FA</color>
+    <color name="terminal_foreground">#182C3A</color>
+    <color name="key_row">#E8EEF2</color>
+    <color name="key_text">#182C3A</color>
+    <color name="key_selected">#B7DAEE</color>
+    <color name="key_ripple">#24182C3A</color>
+    <style name="PyRunner" parent="@android:style/Theme.DeviceDefault.DayNight">
+        <item name="android:windowActionModeOverlay">true</item>
+    </style>
+</resources>
