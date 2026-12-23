@@ -1,6 +1,6 @@
 #!/bin/bash
 # TOOLS=DIR KEY=KEYSTORE NDK=NDKDIR build.sh OUT.apk
-# TOOLS holds aapt2, d8.jar and android.jar. Keep the key for future updates.
+# TOOLS holds aapt2, d8.jar, android.jar and apksigner.jar. Keep the key for future updates.
 set -euo pipefail
 OUT=$(realpath -m "${1:?output apk}")
 KEY=$(realpath -m "${KEY:?keystore}")
@@ -41,11 +41,4 @@ with zipfile.ZipFile(work / "app.apk", "a", zipfile.ZIP_DEFLATED) as apk:
         apk.write(Path("vendor") / name, "META-INF/" + name)
 PY
 
-if [ ! -e "$KEY" ]; then
-    (umask 077
-     keytool -genkeypair -keystore "$KEY" -storepass android -keypass android -alias term \
-         -keyalg RSA -keysize 2048 -validity 10000 -dname CN=term)
-fi
-jarsigner -keystore "$KEY" -storepass android "$W/app.apk" term > /dev/null
-cp "$W/app.apk" "$OUT"
-echo "built $OUT ($(wc -c < "$OUT") bytes)"
+KEY=$KEY TOOLS=$TOOLS bash ../tools/sign.sh "$W/app.apk" term "$OUT"

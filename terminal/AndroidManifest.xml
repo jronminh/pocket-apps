@@ -1,13 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="local.term" android:versionCode="5" android:versionName="5">
-    <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="29" />
+    package="local.term" android:versionCode="6" android:versionName="6">
+    <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="35" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <application android:label="@string/app_name" android:icon="@drawable/terminal"
         android:theme="@style/Terminal" android:allowBackup="false"
         android:extractNativeLibs="true">
-        <service android:name=".SessionService" android:exported="false" />
+        <!-- No other type fits, and this one has no time limit. -->
+        <service android:name=".SessionService" android:exported="false" android:foregroundServiceType="specialUse">
+            <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Keeps the shell that the user started running" />
+        </service>
         <activity android:name=".SettingsActivity" android:label="@string/settings"
             android:exported="false" android:windowSoftInputMode="adjustResize|stateAlwaysHidden" />
         <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask"

@@ -1,5 +1,6 @@
 package local.term;
 
+import android.Manifest;
 import android.app.Activity;
 import android.content.res.Configuration;
 import android.app.AlertDialog;
@@ -99,8 +100,6 @@ public final class MainActivity extends Activity implements TerminalViewClient, 
         setContentView(layout);
         view.requestFocus();
         registerForContextMenu(view);
-        // On Android 13+ a targetSdk 29 app is asked for notification permission
-        // only after it creates a channel while an activity is in front.
         SessionService.createChannel(this);
         view.addOnLayoutChangeListener((v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
             if (!startError && view.getCurrentSession() == null) connect();
@@ -228,6 +227,11 @@ public final class MainActivity extends Activity implements TerminalViewClient, 
         if (prefs.getBoolean(NOTIFICATIONS_ASKED, false)
                 || getSystemService(NotificationManager.class).areNotificationsEnabled()) return;
 
+        if (Build.VERSION.SDK_INT >= 33) {
+            prefs.edit().putBoolean(NOTIFICATIONS_ASKED, true).apply();
+            requestPermissions(new String[] {Manifest.permission.POST_NOTIFICATIONS}, 0);
+            return;
+        }
         new AlertDialog.Builder(this)
                 .setTitle(R.string.allow_notifications)
                 .setMessage(R.string.allow_notifications_message)

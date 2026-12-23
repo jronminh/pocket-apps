@@ -17,6 +17,16 @@ and how to check each status. Labels: [M] measured, [R] read in a source,
 | `TERM=xterm-256color` | What Termux's emulator implements [I]; the G8 has no `/system/etc/terminfo` [M], so toybox is unaffected |
 | minSdk 29, targetSdk 29, v1 signature, arm64-v8a only | Same build style as the other apps (`browser/build.sh`) |
 
+## Version 6 (owner, 2026-12-23)
+
+- targetSdk 35 with minSdk 29, against the Play Protect warning. The service type is `specialUse`:
+  no other type fits a shell, and it has no time limit [R]. On Android 13 and later the app now
+  shows the system's own question about notifications, once.
+- Lost at targetSdk 30 and up: `ip` prints `Cannot bind netlink socket: Permission denied` [M].
+  Under `su` it should still work [I], not tried.
+- Checked on the LG G8 with a copy under another package name [M]: prompt, typing, the key rows above
+  the keyboard, a running shell after Home, `exit`. Not repeated: `su`, the chroot, rotation, full screen.
+
 ## Version 5 (owner, 2026-12-21)
 
 - Startup fallback after the command has started: a nonzero exit before any

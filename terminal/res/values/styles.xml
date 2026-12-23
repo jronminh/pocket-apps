@@ -6,6 +6,8 @@
     <color name="key_selected">#B7DAEE</color>
     <color name="key_ripple">#24182C3A</color>
     <style name="Terminal" parent="@android:style/Theme.DeviceDefault.DayNight">
+        <!-- Android 15 would draw the screen behind the system bars. This keeps it between them. -->
+        <item name="android:windowOptOutEdgeToEdgeEnforcement">true</item>
         <item name="android:windowActionModeOverlay">true</item>
     </style>
 </resources>
