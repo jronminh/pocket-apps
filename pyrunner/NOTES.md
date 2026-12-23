@@ -119,7 +119,8 @@ script that runs for a long time with the screen off.
 Checked on the LG G8 with a copy under another package name and the native files of version 3 [M]: a script
 opened from another app, the question about files, running a copy, `ssl`, `sqlite3`, a child program,
 `input()` and the end of the service. `socket.if_nameindex()` now fails with `Permission denied`.
-**Not checked yet: running in place with All files access.**
+With All files access, a script in Download ran in its own folder, imported the file next to it and wrote a new
+one there [M]. Not repeated: Stop, ^C, the recent list and the checks of pass 2.
 
 ## Not included
 
