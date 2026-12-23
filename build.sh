@@ -11,7 +11,7 @@ out="$root/out"
 # Check the whole set first. An update must use the original signing key.
 for name in dashboard shortcuts browser term; do
     if [[ ! -s "$keys/$name.keystore" ]]; then
-        echo "Missing $name.keystore in KEYS. See README.md for first builds." >&2
+        echo "Missing $name.keystore in KEYS. See docs/building.md for first builds." >&2
         exit 1
     fi
 done

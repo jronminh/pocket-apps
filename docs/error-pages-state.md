@@ -20,7 +20,7 @@ Working notes. Delete once the pass is finished and recorded in testing.md.
   `Actions.java`, `build.sh` and `res/layout/main.xml`.
 - `out/browser.apk` is 60,304 bytes, still versionCode 6. The same file (by
   checksum) is installed on the Galaxy S21 FE and Xperia XZ1 Compact.
-- The Dashboard 18 and TODO.md changes were there before this work.
+- The Dashboard 18 and browser/ROADMAP.md changes were there before this work.
 
 ## How it works
 
@@ -57,4 +57,4 @@ Treat that build as untested.
    host check.
 2. Check both themes, TalkBack, theme change on an error page, and offline.
    Offline needs the owner's OK to switch the network off.
-3. Show the owner, then update testing.md and TODO.md. Ask before committing.
+3. Show the owner, then update testing.md and browser/ROADMAP.md. Ask before committing.

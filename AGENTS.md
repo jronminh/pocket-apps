@@ -16,7 +16,7 @@
   the feature needs them and the owner agrees.
 - Never commit keys, signed APKs, raw device captures or personal identifiers.
   Keep signing keys outside the checkout. Never replace an existing key.
-- Build and run the host check in README.md. For device checks follow
+- Build and run the host check in docs/building.md. For device checks follow
   docs/testing.md. Distinguish observed results from untested behavior.
 - Ask before installing, changing defaults, switching network settings,
   committing or publishing. A reboot or USB mode change can disconnect users.

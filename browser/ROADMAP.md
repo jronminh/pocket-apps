@@ -11,20 +11,20 @@ with the owner before starting. Show a working build, report what passed and
 what remains rough, then stop for hands-on review. Wait for an explicit
 go-ahead before starting the next pass. Ask before installing or committing.
 
-For each build, follow [README.md](README.md), run the host check and record
+For each build, follow [building.md](../docs/building.md), run the host check and record
 the APK size. Check UI changes in light and dark themes on approved devices.
-Keep observed results in [docs/testing.md](docs/testing.md).
+Keep observed results in [docs/testing.md](../docs/testing.md).
 
 ## v5 — Committed checkpoint
 
 - [x] Session tabs, compact address bar, page actions and fullscreen media.
-  Commit `5bc16d1`, signed APK 33,640 bytes. See [device results](docs/testing.md#browser-5-2026-12-20).
+  Commit `5bc16d1`, signed APK 33,640 bytes. See [device results](../docs/testing.md#browser-5-2026-12-20).
 - [ ] Revisit Stop on a new tab. Stopping before the first response left a
   blank page with no Reload button. Review the retry interaction.
 
 ## v6 — Homepage, pins and settings (checkpoint `4123cea`)
 
-The signed zero-tab revision is 54,033 bytes. See [device results](docs/testing.md#browser-6-2026-12-20).
+The signed zero-tab revision is 54,033 bytes. See [device results](../docs/testing.md#browser-6-2026-12-20).
 New installs retain site data. Upgrades default to clearing it on exit.
 Theme changes
 recreate WebViews and may lose per-tab desktop mode and unsubmitted address

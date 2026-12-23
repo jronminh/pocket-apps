@@ -57,7 +57,7 @@ def check(name, package, aapt2, signers):
 
 def main():
     if not os.environ.get("TOOLS"):
-        sys.exit("Set TOOLS as described in README.md")
+        sys.exit("Set TOOLS as described in docs/building.md")
     signers = release_signers() if "--signers" in sys.argv[1:] else None
     failures = 0
     for name, package in PACKAGES.items():
