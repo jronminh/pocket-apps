@@ -153,7 +153,9 @@ public class Dashboard extends Activity {
     @Override
     protected void onStart() {
         super.onStart();
-        registerReceiver(recents, new IntentFilter(Intent.ACTION_CLOSE_SYSTEM_DIALOGS));
+        // Android 14 wants to know who may send it. Only the system can since Android 12.
+        registerReceiver(recents, new IntentFilter(Intent.ACTION_CLOSE_SYSTEM_DIALOGS),
+                Build.VERSION.SDK_INT >= 33 ? RECEIVER_EXPORTED : 0);
         refreshButtons();
         samples.clear();
         Arrays.fill(peakDown, 0);
