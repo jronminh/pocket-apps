@@ -1,61 +1,16 @@
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/scroll"
-    android:layout_width="match_parent" android:layout_height="match_parent" android:fillViewport="true">
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent"
+    android:layout_height="match_parent" android:fillViewport="true">
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
         android:orientation="vertical" android:padding="16dp">
-
-        <LinearLayout android:id="@+id/transfer" android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginBottom="16dp" android:orientation="vertical" android:padding="16dp"
-            android:background="@drawable/card" android:visibility="gone">
-            <TextView android:id="@+id/title" android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:textAppearance="?android:attr/textAppearanceMedium" />
-            <TextView android:id="@+id/detail" android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:layout_marginTop="4dp" android:maxLines="12" android:ellipsize="end" />
-            <TextView android:id="@+id/code" android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:layout_marginTop="12dp" android:textSize="32sp" android:textColor="@color/accent" />
-            <TextView android:id="@+id/code_help" android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:text="@string/code_help" />
-            <ProgressBar android:id="@+id/progress" style="?android:attr/progressBarStyleHorizontal"
-                android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp"
-                android:max="1000" />
-            <LinearLayout style="?android:attr/buttonBarStyle" android:layout_width="match_parent"
-                android:layout_height="wrap_content" android:layout_marginTop="8dp" android:gravity="end">
-                <Button android:id="@+id/no" style="?android:attr/buttonBarButtonStyle"
-                    android:layout_width="wrap_content" android:layout_height="wrap_content" />
-                <Button android:id="@+id/copy" style="?android:attr/buttonBarButtonStyle"
-                    android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/copy" />
-                <Button android:id="@+id/yes" style="?android:attr/buttonBarButtonStyle"
-                    android:layout_width="wrap_content" android:layout_height="wrap_content" />
-            </LinearLayout>
+        <include layout="@layout/transfer" />
+        <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
+            android:orientation="vertical" android:gravity="center" android:paddingBottom="48dp">
+            <ImageView android:layout_width="72dp" android:layout_height="72dp" android:src="@drawable/ic_transfer"
+                android:tint="@color/accent" android:importantForAccessibility="no" />
+            <TextView android:id="@+id/ready" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_marginTop="16dp" android:textAppearance="?android:attr/textAppearanceLarge" />
+            <TextView android:id="@+id/status" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_marginTop="4dp" android:gravity="center" />
         </LinearLayout>
-
-        <TextView style="?android:attr/listSeparatorTextViewStyle" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:text="@string/to_send" />
-        <TextView android:id="@+id/chosen" android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginTop="8dp" android:maxLines="4" android:ellipsize="end" />
-        <LinearLayout style="?android:attr/buttonBarStyle" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:layout_marginBottom="16dp">
-            <Button android:id="@+id/files" style="?android:attr/buttonBarButtonStyle"
-                android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/choose_files" />
-            <Button android:id="@+id/text" style="?android:attr/buttonBarButtonStyle"
-                android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/write_text" />
-            <Button android:id="@+id/clear" style="?android:attr/buttonBarButtonStyle"
-                android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/clear" />
-        </LinearLayout>
-
-        <TextView style="?android:attr/listSeparatorTextViewStyle" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:text="@string/nearby" />
-        <LinearLayout android:id="@+id/peers" android:layout_width="match_parent"
-            android:layout_height="wrap_content" android:orientation="vertical" />
-        <TextView android:id="@+id/status" android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginTop="8dp" />
-        <Button android:id="@+id/sweep" style="?android:attr/buttonBarButtonStyle" android:layout_width="wrap_content"
-            android:layout_height="wrap_content" android:text="@string/search_all" />
-
-        <TextView android:id="@+id/own_name" android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginTop="24dp" />
-        <Button android:id="@+id/rename" style="?android:attr/buttonBarButtonStyle" android:layout_width="wrap_content"
-            android:layout_height="wrap_content" android:text="@string/rename" />
-        <Button android:id="@+id/known" style="?android:attr/buttonBarButtonStyle" android:layout_width="wrap_content"
-            android:layout_height="wrap_content" android:text="@string/known" />
     </LinearLayout>
 </ScrollView>

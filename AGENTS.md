@@ -12,8 +12,8 @@
   official Android Python and builds a small C program that starts it, with
   Terminal's vendored files for the screen. A script sent by another app must
   never run without the question to the user. See pyrunner/NOTES.md.
-- LAN Share (lanshare/, `local.lanshare`) is found only while it is open and ten
-  minutes after. Phones pair once by comparing a code on both; paired phones then
+- LAN Share (lanshare/, `local.lanshare`) receives only while it is open and a set time
+  after. Sending starts from Share or selected text, not inside the app. Phones pair once by comparing a code on both; paired phones then
   send without a question. Run lanshare/test.sh after changing its network code.
 - poc/ holds experiments. Keep them out of build.sh, tools/check.py and releases.
 - Keep the package names, key aliases and version codes compatible with

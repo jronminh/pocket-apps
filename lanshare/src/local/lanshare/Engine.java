@@ -21,7 +21,7 @@ import java.util.concurrent.Semaphore;
  * Finds other phones and connects to them while the app is open.
  *
  * Every two seconds it broadcasts a question on UDP port 47820. Phones with the
- * app open answer with their name and the TCP port for transfers.
+ * app ready to receive answer with their name and the TCP port for transfers.
  */
 final class Engine {
     static final int PORT = 47820;
@@ -45,6 +45,7 @@ final class Engine {
     private final Semaphore newcomers = new Semaphore(4);
 
     private volatile Session session;
+    private volatile boolean receiving;
     private Transfer current;
 
     /** Listen is null for all addresses. The host test uses one address for each side. */
@@ -52,6 +53,11 @@ final class Engine {
         this.host = host;
         this.listen = listen;
         id = Channel.id(host.identity().key());
+    }
+
+    /** Only a phone that is ready to receive is listed on other phones. */
+    void setReceiving(boolean receiving) {
+        this.receiving = receiving;
     }
 
     synchronized void start() throws IOException {
@@ -81,7 +87,7 @@ final class Engine {
     }
 
     private synchronized boolean enter(Transfer transfer) {
-        if (current != null && current.active() || transfer.incoming && session == null) return false;
+        if (current != null && current.active() || transfer.incoming && (session == null || !receiving)) return false;
         current = transfer;
         return true;
     }
@@ -194,7 +200,8 @@ final class Engine {
             out.writeInt(MAGIC);
             out.writeByte(type);
             out.writeLong(id);
-            out.writeShort(tcp.getLocalPort());
+            // Zero means: only looking for phones.
+            out.writeShort(receiving ? tcp.getLocalPort() : 0);
             out.writeUTF(Names.display(host.name()));
             try (DatagramSocket socket = new DatagramSocket(null)) {
                 link.bind(socket);
@@ -230,8 +237,12 @@ final class Engine {
                 if (peers.remove(from) != null) host.changed();
                 return;
             }
-            if (port == 0 || !peers.containsKey(from) && peers.size() >= 50) return;
-            if (type == ASK) quietly(HERE, link, packet.getAddress());
+            if (type == ASK && receiving) quietly(HERE, link, packet.getAddress());
+            if (port == 0) {
+                if (peers.remove(from) != null) host.changed();
+                return;
+            }
+            if (!peers.containsKey(from) && peers.size() >= 50) return;
             peers.put(from, new Peer(from, name.isEmpty() ? "Android" : name, packet.getAddress(), port));
             if (session != this) peers.clear();
             host.changed();

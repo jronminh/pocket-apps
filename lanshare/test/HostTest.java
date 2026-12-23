@@ -31,7 +31,7 @@ public class HostTest {
         Side(String name, String own, String other) throws Exception {
             this.name = name; dir = Files.createTempDirectory("lanshare");
             link = new Link(InetAddress.getByName(own), InetAddress.getByName(other), 8);
-            engine = new Engine(this, link.address);
+            engine = new Engine(this, link.address); engine.setReceiving(true);
         }
         public List<Link> links() { return Collections.singletonList(link); }
         public String name() { return name; }
@@ -67,6 +67,7 @@ public class HostTest {
         };
     }
 
+    static int lastPort;
     static int checks;
     static void check(boolean ok, String what) {
         if (!ok) throw new AssertionError(what);
@@ -77,7 +78,7 @@ public class HostTest {
         check(c.getAsBoolean(), what);
     }
     static Transfer offer(Side a, Side b, Transfer.Source... items) throws Exception {
-        Transfer before = b.engine.current();
+        Transfer before = b.engine.current(); lastPort = a.engine.peers().get(0).port;
         Transfer t = a.engine.send(a.engine.peers().get(0), Arrays.asList(items));
         for (int i = 0; i < 500 && b.engine.current() == before; i++) Thread.sleep(10);
         return t;
@@ -169,6 +170,15 @@ public class HostTest {
         Transfer s7 = offer(a, b, source("after", raw, false, raw.length, 0));
         await(() -> s7.state == Transfer.State.DONE, "still works after junk connections and packets");
 
+        a.engine.setReceiving(false);
+        await(() -> b.engine.peers().isEmpty() && a.engine.peers().size() == 1, "a phone that only sends is not listed");
+        Transfer s8 = offer(a, b, source("only-sends", raw, false, raw.length, 0));
+        await(() -> s8.state == Transfer.State.DONE, "but it can send");
+        b.engine.setReceiving(false);
+        Transfer s9 = a.engine.send(new Peer(Channel.id(b.keys.key()), "B", b.link.address, lastPort), Collections.singletonList(source("no", raw, false, raw.length, 0)));
+        await(() -> s9.state == Transfer.State.BUSY, "a phone that is not ready refuses");
+        a.engine.setReceiving(true); b.engine.setReceiving(true);
+        await(() -> a.engine.peers().size() == 1, "listed again");
         middle(b);
         b.engine.stop();
         await(() -> a.engine.peers().isEmpty(), "a phone that closes the app disappears");

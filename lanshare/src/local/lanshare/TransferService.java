@@ -10,11 +10,12 @@ import android.net.wifi.WifiManager;
 import android.os.IBinder;
 import android.os.PowerManager;
 
-/** Keeps the app findable for a while and finishes transfers. Main thread only. */
+/** Keeps the phone ready to receive for a while and finishes transfers. Main thread only. */
 public final class TransferService extends Service {
     private static final String CHANNEL = "transfers", RECEIVED = "received";
     private static final String CANCEL = "local.lanshare.action.CANCEL", STOP = "local.lanshare.action.STOP";
-    private static final int RUNNING = 1, RESULT = 2;
+    private static final int RUNNING = 1;
+    static final int RESULT = 2;
 
     private static TransferService instance;
     private int lastStart;
@@ -57,7 +58,7 @@ public final class TransferService extends Service {
                 transfer != null && transfer.active() && !transfer.asking() ? transfer : null));
         if (intent != null && CANCEL.equals(intent.getAction()) && transfer != null
                 && intent.getIntExtra("id", 0) == System.identityHashCode(transfer)) transfer.cancel();
-        if (intent != null && STOP.equals(intent.getAction()) && !Hub.get(this).visible()) Hub.get(this).leave();
+        if (intent != null && STOP.equals(intent.getAction()) && !Hub.get(this).mainVisible()) Hub.get(this).leave();
         refresh();
         return START_NOT_STICKY;
     }
@@ -69,7 +70,7 @@ public final class TransferService extends Service {
         stayAwake(active);
         if (transfer != null && !active && transfer != ended) {
             ended = transfer;
-            if (!hub.visible()) manager().notify(RESULT, notification(transfer));
+            if (!hub.mainVisible() && (transfer.incoming || !hub.visible())) manager().notify(RESULT, notification(transfer));
         }
         if (active && transfer.asking() && !hub.visible() && asked != transfer) {
             asked = transfer;
@@ -78,7 +79,7 @@ public final class TransferService extends Service {
             asked = null;
             manager().cancel(RESULT);
         }
-        if (active || hub.open()) {
+        if (active || hub.receiving()) {
             manager().notify(RUNNING, notification(active && !transfer.asking() ? transfer : null));
             return;
         }
@@ -97,9 +98,9 @@ public final class TransferService extends Service {
                         PendingIntent.FLAG_IMMUTABLE));
         if (t == null) {
             builder.setContentTitle(getText(R.string.ready)).setOngoing(true);
-            if (Hub.get(this).visible()) return builder.build();
+            if (Hub.get(this).mainVisible()) return builder.build();
             Intent stop = new Intent(this, TransferService.class).setAction(STOP);
-            return builder.setContentText(getText(R.string.ready_help)).addAction(new Notification.Action.Builder(
+            return builder.setContentText(getString(R.string.ready_help, Hub.get(this).stay())).addAction(new Notification.Action.Builder(
                     null, getText(R.string.stop),
                     PendingIntent.getService(this, 0, stop, PendingIntent.FLAG_IMMUTABLE)).build()).build();
         }

@@ -15,7 +15,7 @@ import java.util.List;
 
 /** Connects the engine to the screen and the service. Main thread, except the Host methods. */
 final class Hub implements Engine.Host {
-    private static final int STAY = 10 * 60000;
+    private static final int GRACE = 1500;
     private static Hub instance;
 
     final Engine engine;
@@ -32,8 +32,9 @@ final class Hub implements Engine.Host {
     private List<Link> links;
     private long linksAt;
     boolean cannotListen;
-    /** Other phones can find this one. */
-    private boolean open;
+    /** Other phones can find this one and send to it. */
+    private boolean receiving;
+    private boolean mainVisible;
 
     static Hub get(Context context) {
         if (instance == null) instance = new Hub(context.getApplicationContext());
@@ -54,52 +55,61 @@ final class Hub implements Engine.Host {
         return screen != null;
     }
 
-    boolean open() {
-        return open;
+    /** The main screen shows every transfer. */
+    boolean mainVisible() {
+        return screen != null && mainVisible;
     }
 
-    /** Other phones can find this one from now on. */
-    void show(Runnable screen) {
+    boolean receiving() {
+        return receiving;
+    }
+
+    /** The main screen makes this phone ready to receive. The send screen only looks for others. */
+    void show(Runnable screen, boolean isMain) {
         this.screen = screen;
+        mainVisible = isMain;
+        if (isMain) receiving = true;
+        engine.setReceiving(receiving);
         main.removeCallbacks(leave);
         try {
             hearing.acquire();
             engine.start();
             cannotListen = false;
-            open = true;
         } catch (IOException e) {
             cannotListen = true;
         }
         update();
     }
 
-    /** Stays findable for a while, so that changing to another app does not lose the phones. */
+    /** Stays ready for a while, so that changing to another app does not lose this phone. */
     void hide(Runnable screen) {
         if (this.screen != screen) return;
         this.screen = null;
-        main.postDelayed(leave, STAY);
+        main.postDelayed(leave, receiving ? Math.max(GRACE, stay() * 60000L) : GRACE);
         update();
     }
 
-    /** Stops being findable. A running transfer goes on. */
+    /** Stops receiving and searching. A running transfer goes on. */
     void leave() {
         main.removeCallbacks(leave);
-        open = false;
+        receiving = false;
+        engine.setReceiving(false);
         engine.stop();
         if (hearing.isHeld()) hearing.release();
         update();
     }
 
     /** The files are passed to the service, so it can read them after the screen is closed. */
-    boolean send(Peer peer, List<Transfer.Source> items, ClipData files) {
-        if (engine.send(peer, items) == null) return false;
+    Transfer send(Peer peer, List<Transfer.Source> items, ClipData files) {
+        Transfer transfer = engine.send(peer, items);
+        if (transfer == null) return null;
         try {
             context.startForegroundService(service(files));
         } catch (RuntimeException e) {
             // Some apps do not let their files be passed on. They stay readable while the screen exists.
             context.startForegroundService(service(null));
         }
-        return true;
+        return transfer;
     }
 
     private Intent service(ClipData files) {
@@ -114,7 +124,7 @@ final class Hub implements Engine.Host {
     private void update() {
         main.removeCallbacks(update);
         Transfer transfer = engine.current();
-        if ((open || transfer != null && transfer.active()) && !TransferService.running()) {
+        if ((receiving || transfer != null && transfer.active()) && !TransferService.running()) {
             context.startForegroundService(service(null));
         }
         TransferService.update();
@@ -148,6 +158,16 @@ final class Hub implements Engine.Host {
     @Override
     public Identity identity() {
         return known;
+    }
+
+    /** Minutes to stay ready after leaving the app. */
+    int stay() {
+        return settings.getInt("stay", 10);
+    }
+
+    void setStay(int minutes) {
+        settings.edit().putInt("stay", minutes).apply();
+        changed();
     }
 
     void rename(String name) {

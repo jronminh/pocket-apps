@@ -52,7 +52,7 @@ final class Words {
     }
 
     static String files(Context context, int count) {
-        return context.getResources().getQuantityString(R.plurals.files, count, count);
+        return count == 1 ? context.getString(R.string.one_file) : context.getString(R.string.files, count);
     }
 
     static String size(Context context, long bytes) {

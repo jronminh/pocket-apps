@@ -124,6 +124,19 @@ network code run by a test program on a computer, not the app on a second phone.
 No crash entries were found. The app on both ends, the light theme, Stop, the ten minute
 limit, Search every address and a receiver with the screen off were not exercised.
 
+### LAN Share 4, 2026-12-23
+
+The app on both ends: Galaxy S21 FE (Android 15, dark) and LG G820N (Android 14, LineageOS 21,
+both themes on the main screen). They shared a Wi-Fi Direct network made by poc/nfc-direct.
+
+- Both showed the same code and paired. A text went each way and the send screen closed itself.
+- A 60 MB file shared from Files arrived with the same SHA-256 while both apps were hidden.
+- A text arrived while the LG's screen was off for 15 seconds, on USB power.
+- Turn off at once and Stop in the notification ended the service. No crash entries were found.
+
+The send screen was opened by adb for texts, not from the menu on selected text. The ten
+minute limit, long standby on battery and the search of every address were not exercised.
+
 ## Repeat on an approved test phone
 
 1. List devices and select the intended phone. Record its original theme,
